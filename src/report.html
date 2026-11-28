@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+    padding: 30px; 
+    color: #2c3e50; 
+    background-color: white;
+  }
+  .container {
+    max-width: 750px;
+    border: 1px solid #e0e0e0;
+    padding: 30px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+  }
+  h3 { 
+    color: #1a4f76; 
+    font-weight: 700; 
+    text-transform: uppercase; 
+    font-size: 16px; 
+    margin-top: 0;
+    margin-bottom: 15px; 
+  }
+  table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    margin-bottom: 25px; 
+    font-size: 14px; 
+  }
+  th, td { 
+    border: 1px solid #d1d5db; 
+    padding: 12px; 
+    text-align: center; 
+  }
+  th:first-child, td:first-child { 
+    text-align: left; 
+    font-weight: 600;
+  }
+  th { 
+    background-color: #f3f4f6; 
+  }
+  td {
+    background-color: #eef2f6;
+  }
+  .negative { 
+    color: #dc2626; 
+  }
+  .details { 
+    font-size: 12px; 
+    display: flex; 
+    justify-content: space-between; 
+    line-height: 1.5;
+  }
+  .col-left { 
+    width: 40%; 
+  }
+  .col-right {
+    width: 55%;
+  }
+  ul { 
+    padding-left: 20px; 
+    margin-top: 5px; 
+    margin-bottom: 0;
+  }
+  li { 
+    margin-bottom: 6px; 
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h3>SEED-PAPER PACKAGING — 3-YEAR FINANCIAL PROJECTIONS</h3>
+    <table>
+      <tr>
+        <th>Financial Parameter</th>
+        <th>Year 1</th>
+        <th>Year 2</th>
+        <th>Year 3</th>
+      </tr>
+      <tr>
+        <td>Revenue</td>
+        <td>₹3,50,000</td>
+        <td>₹7,00,000</td>
+        <td>₹10,50,000</td>
+      </tr>
+      <tr>
+        <td>Total Expenses</td>
+        <td>₹3,70,000</td>
+        <td>₹3,32,000</td>
+        <td>₹4,45,200</td>
+      </tr>
+      <tr>
+        <td>Profit</td>
+        <td class="negative">-₹20,000</td>
+        <td>₹3,68,000</td>
+        <td>₹6,04,800</td>
+      </tr>
+    </table>
+    <div class="details">
+      <div class="col-left">
+        <strong>Business Model:</strong> Product Manufacturing<br><br>
+        <strong>Currency:</strong> Indian Rupee (INR)
+      </div>
+      <div class="col-right">
+        <strong>Business Decisions & Assumptions</strong>
+        <ul>
+          <li><strong>Year 2:</strong> 100% sales increase by expanding to local D2C brands. Setup costs drop to zero. Variable costs double. Fixed costs +10%.</li>
+          <li><strong>Year 3:</strong> 50% sales increase from recurring orders. Variable costs +50% proportionally. Fixed costs +10% for minor upgrades.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
