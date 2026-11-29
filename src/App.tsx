@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
@@ -14,27 +14,49 @@ interface DictEntry {
   jlpt: string;
 }
 
+interface SearchResult {
+  readings: string[];
+  meanings: string[];
+  pos: string[];
+  jlpt: string | null;
+}
+
+interface SearchResponse {
+  results: SearchResult[];
+}
+
+type Token = { segment: string; isWordLike: boolean };
+
 // Tokenizer using standard browser Intl APIs (Zero dependencies, great fallback)
-const segmenter = new (Intl as any).Segmenter('ja', { granularity: 'word' });
-const tokenize = (text: string) => Array.from(segmenter.segment(text)) as { segment: string; isWordLike: boolean }[];
+const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+const tokenize = (text: string): Token[] =>
+  Array.from(segmenter.segment(text), (part) => ({
+    segment: part.segment,
+    isWordLike: Boolean(part.isWordLike),
+  }));
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 // --- MAIN APP COMPONENT ---
 export default function App() {
-  const [vocabStatuses, setVocabStatuses] = useState<Record<string, WordStatus>>({});
-  const [dictCache, setDictCache] = useState<Record<string, DictEntry>>({});
+  const [vocabStatuses, setVocabStatuses] = useState<Record<string, WordStatus>>(() =>
+    readStored('kotoba_vocab', {})
+  );
+  const [dictCache, setDictCache] = useState<Record<string, DictEntry>>(() =>
+    readStored('kotoba_dict_cache', {})
+  );
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
-  const [isSidebarOpen] = useState(true);
-
-  // Load from LocalStorage
-  useEffect(() => {
-    const savedVocab = localStorage.getItem('kotoba_vocab');
-    const savedCache = localStorage.getItem('kotoba_dict_cache');
-    if (savedVocab) setVocabStatuses(JSON.parse(savedVocab));
-    if (savedCache) setDictCache(JSON.parse(savedCache));
-  }, []);
+  const isSidebarOpen = true;
 
   // Save to LocalStorage
   useEffect(() => {
@@ -48,6 +70,10 @@ export default function App() {
   const updateWordStatus = (word: string, status: WordStatus) => {
     setVocabStatuses(prev => ({ ...prev, [word]: status }));
   };
+
+  const updateCache = useCallback((word: string, entry: DictEntry) => {
+    setDictCache(prev => ({ ...prev, [word]: entry }));
+  }, []);
 
   const handleExport = () => {
     const dataStr = JSON.stringify({ vocabStatuses, dictCache });
@@ -64,11 +90,16 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
+        const result = event.target?.result;
+        if (typeof result !== 'string') throw new Error('Unreadable file');
+        const parsed = JSON.parse(result) as {
+          vocabStatuses?: Record<string, WordStatus>;
+          dictCache?: Record<string, DictEntry>;
+        };
         if (parsed.vocabStatuses) setVocabStatuses(parsed.vocabStatuses);
         if (parsed.dictCache) setDictCache(parsed.dictCache);
         alert('Progress imported successfully!');
-      } catch (err) {
+      } catch {
         alert('Invalid backup file.');
       }
     };
@@ -186,12 +217,13 @@ export default function App() {
       {/* DICTIONARY POPUP / PANEL */}
       {selectedWord && (
         <DictionaryPanel
+          key={selectedWord}
           word={selectedWord}
           status={vocabStatuses[selectedWord]}
           cache={dictCache}
           onClose={() => setSelectedWord(null)}
           onStatusChange={(status) => updateWordStatus(selectedWord, status)}
-          updateCache={(entry) => setDictCache(p => ({ ...p, [selectedWord]: entry }))}
+          updateCache={updateCache}
         />
       )}
     </div>
@@ -200,7 +232,12 @@ export default function App() {
 
 // --- SUB-COMPONENTS ---
 
-function SidebarBtn({ icon, label, active, onClick }: any) {
+function SidebarBtn({ icon, label, active, onClick }: {
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
@@ -240,7 +277,7 @@ function Flashcard({ phrase, statuses, onWordClick }: { phrase: Phrase, statuses
   );
 }
 
-function InteractiveWord({ token, status, onClick }: { token: any, status?: WordStatus, onClick: () => void }) {
+function InteractiveWord({ token, status, onClick }: { token: Token; status?: WordStatus; onClick: () => void }) {
   if (!token.isWordLike) return <span>{token.segment}</span>;
 
   let colorClass = "border-transparent hover:border-deck-muted/50";
@@ -264,43 +301,56 @@ function DictionaryPanel({ word, status, cache, onClose, onStatusChange, updateC
   cache: Record<string, DictEntry>;
   onClose: () => void;
   onStatusChange: (status: WordStatus) => void;
-  updateCache: (entry: DictEntry) => void;
+  updateCache: (word: string, entry: DictEntry) => void;
 }) {
-  const [loading, setLoading] = useState(!cache[word]);
-  const [entry, setEntry] = useState<DictEntry | null>(cache[word] || null);
+  const cached = cache[word];
+  const [loading, setLoading] = useState(!cached);
+  const [entry, setEntry] = useState<DictEntry | null>(cached ?? null);
 
   useEffect(() => {
-    if (cache[word]) {
-      setEntry(cache[word]);
-      setLoading(false);
-      return;
-    }
+    if (cached) return;
 
-    setLoading(true);
-    // Using AllOrigins to bypass CORS for free Jisho API access locally
-    const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://jisho.org/api/v1/search/words?keyword=${word}`)}`;
+    let cancelled = false;
+    const controller = new AbortController();
 
-    fetch(url)
-      .then(res => res.json())
-      .then(data => {
-        if (data.data && data.data.length > 0) {
-          const item = data.data[0];
-          const newEntry = {
-            reading: item.japanese[0]?.reading || '',
-            romaji: '', // Could be converted, omitted for simplicity unless provided
-            meanings: item.senses[0]?.english_definitions || [],
-            pos: item.senses[0]?.parts_of_speech?.[0] || 'Unknown',
-            jlpt: item.jlpt?.[0] || ''
-          };
-          setEntry(newEntry);
-          updateCache(newEntry);
-        } else {
-          setEntry(null);
-        }
+    fetch(`/api/dict/search?q=${encodeURIComponent(word)}&limit=1`, {
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<SearchResponse>;
       })
-      .catch(() => setEntry(null))
-      .finally(() => setLoading(false));
-  }, [word]);
+      .then((data) => {
+        if (cancelled) return;
+        const item = data.results[0];
+        if (!item) {
+          setEntry(null);
+          return;
+        }
+        const mapped: DictEntry = {
+          reading: item.readings[0] ?? '',
+          romaji: '',
+          meanings: item.meanings,
+          pos: item.pos[0] ?? 'Unknown',
+          jlpt: item.jlpt ?? '',
+        };
+        setEntry(mapped);
+        updateCache(word, mapped);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setEntry(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [word, cached, updateCache]);
 
   return (
     <div className="fixed inset-y-0 right-0 w-full sm:w-80 bg-deck-surface border-l border-deck-border p-6 shadow-2xl z-50 overflow-y-auto">
@@ -334,7 +384,14 @@ function DictionaryPanel({ word, status, cache, onClose, onStatusChange, updateC
           </div>
           {(entry.pos || entry.jlpt) && (
             <div className="pt-4 border-t border-deck-border flex gap-2 flex-wrap">
-              {entry.pos && <span className="px-2 py-1 bg-deck-bg rounded text-xs text-deck-muted">{entry.pos}</span>}
+              {entry.pos && (
+                <span
+                  className="inline-block max-w-full truncate px-2 py-1 bg-deck-bg rounded text-xs text-deck-muted"
+                  title={entry.pos}
+                >
+                  {entry.pos}
+                </span>
+              )}
               {entry.jlpt && <span className="px-2 py-1 bg-deck-bg rounded text-xs text-status-seen">{entry.jlpt}</span>}
             </div>
           )}
@@ -366,22 +423,32 @@ function StatusBtn({ current, target, label, color, onClick }: {
   );
 }
 
-function StudyMode({ phrases, statuses, setSelectedWord }: any) {
+function StudyMode({ phrases, statuses, setSelectedWord }: {
+  phrases: Phrase[];
+  statuses: Record<string, WordStatus>;
+  setSelectedWord: (word: string) => void;
+}) {
   const [idx, setIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') next();
-      if (e.key === 'ArrowLeft') prev();
+      if (e.key === 'ArrowRight') {
+        setIdx((i) => (i + 1) % phrases.length);
+        setRevealed(false);
+      }
+      if (e.key === 'ArrowLeft') {
+        setIdx((i) => (i - 1 + phrases.length) % phrases.length);
+        setRevealed(false);
+      }
       if (e.key === ' ' || e.key === 'Spacebar') {
         e.preventDefault();
-        setRevealed(r => !r);
+        setRevealed((r) => !r);
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [idx, phrases.length]);
+  }, [phrases.length]);
 
   if (phrases.length === 0) return <div className="p-10 text-center">No phrases to study.</div>;
 
@@ -400,7 +467,7 @@ function StudyMode({ phrases, statuses, setSelectedWord }: any) {
 
         <div className="flex-1 flex flex-col justify-center items-center w-full">
           <p className="text-3xl md:text-4xl font-jp mb-10 leading-relaxed">
-            {tokens.map((token: any, i: number) => (
+            {tokens.map((token, i) => (
               <InteractiveWord key={i} token={token} status={statuses[token.segment]} onClick={() => setSelectedWord(token.segment)} />
             ))}
           </p>
@@ -426,11 +493,11 @@ function StudyMode({ phrases, statuses, setSelectedWord }: any) {
   );
 }
 
-function StatsView({ phrases, statuses }: any) {
+function StatsView({ phrases, statuses }: { phrases: Phrase[]; statuses: Record<string, WordStatus> }) {
   const stats = useMemo(() => {
     const allWords = new Set<string>();
-    phrases.forEach((p: Phrase) => {
-      tokenize(p.jp).filter((t: any) => t.isWordLike).forEach((t: any) => allWords.add(t.segment));
+    phrases.forEach((p) => {
+      tokenize(p.jp).filter((t) => t.isWordLike).forEach((t) => allWords.add(t.segment));
     });
 
     let newW = 0, seenW = 0, knownW = 0;
@@ -446,6 +513,8 @@ function StatsView({ phrases, statuses }: any) {
     return { total: phrases.length, unique: totalVocab, newW, seenW, knownW, knownPercent };
   }, [phrases, statuses]);
 
+  const pct = (count: number) => (stats.unique === 0 ? 0 : (count / stats.unique) * 100);
+
   return (
     <div className="p-10 max-w-4xl mx-auto w-full">
       <h2 className="text-2xl font-semibold mb-8">Your Progress</h2>
@@ -460,9 +529,9 @@ function StatsView({ phrases, statuses }: any) {
       <div className="bg-deck-surface border border-deck-border rounded-xl p-6">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted mb-4">Vocabulary Distribution</h3>
         <div className="w-full h-4 bg-deck-border rounded-full overflow-hidden flex mb-3">
-          <div style={{ width: `${(stats.knownW / stats.unique) * 100}%` }} className="bg-status-known h-full" />
-          <div style={{ width: `${(stats.seenW / stats.unique) * 100}%` }} className="bg-status-seen h-full" />
-          <div style={{ width: `${(stats.newW / stats.unique) * 100}%` }} className="bg-status-new h-full" />
+          <div style={{ width: `${pct(stats.knownW)}%` }} className="bg-status-known h-full" />
+          <div style={{ width: `${pct(stats.seenW)}%` }} className="bg-status-seen h-full" />
+          <div style={{ width: `${pct(stats.newW)}%` }} className="bg-status-new h-full" />
         </div>
         <div className="flex justify-between text-sm">
           <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-known"></span> Know ({stats.knownW})</span>
@@ -475,7 +544,7 @@ function StatsView({ phrases, statuses }: any) {
   );
 }
 
-function StatCard({ title, value, color = "text-deck-text" }: any) {
+function StatCard({ title, value, color = "text-deck-text" }: { title: string; value: string | number; color?: string }) {
   return (
     <div className="bg-deck-surface border border-deck-border rounded-xl p-5 flex flex-col justify-center">
       <span className="text-xs text-deck-muted uppercase tracking-wider mb-2 font-semibold">{title}</span>

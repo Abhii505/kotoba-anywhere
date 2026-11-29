@@ -3,7 +3,30 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: planning complete, awaiting approval — no implementation started.
+> Status: Phase 1A implemented (backend + local dictionary). Pending user backup import.
+
+## Run locally
+
+The UI talks to a local FastAPI + SQLite backend through the Vite `/api` proxy.
+
+```powershell
+# One-time backend setup (from repo root)
+Set-Location backend
+uv venv --python 'E:\PYTHON\python.exe' .venv
+uv pip install --python '.venv\Scripts\python.exe' -r requirements-dev.txt
+# Put JMdict_e.gz in backend/data/ first (EDRDG, CC BY-SA 4.0)
+.\.venv\Scripts\python.exe -m app.cli init-db
+.\.venv\Scripts\python.exe -m app.cli ingest-jmdict --path data\JMdict_e.gz
+Set-Location ..
+
+# Terminal 1: API
+npm run backend
+
+# Terminal 2: UI
+npm run dev
+```
+
+Tests: `npm run backend:test`. Lint: `npm run lint`. Build: `npm run build`.
 
 # React + TypeScript + Vite
 

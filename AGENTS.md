@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phase 0 (audit) complete. Phase 1A not started. **Awaiting explicit user approval.**
+- **Status:** Phase 1A (local dictionary slice) implemented. Backend, JMdict ingest, dictionary/vocab APIs, and frontend rewire are working. **Pending: user exports `kotoba_deck_backup.json` and imports it.**
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -21,7 +21,8 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 ## Hard rules
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
-- **No implementation without explicit approval.** Planning is done; wait for the user to say go.
+- **Phase 1A is approved.** Do not start Phase 1B or later without explicit approval.
+- **Never commit, amend, or push unless the user explicitly asks.** The baseline commit `f201e62` exists; Phase 1A changes are uncommitted.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
 - **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0. Add attribution ("About / Sources") and keep datasets updated.
@@ -46,18 +47,27 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 ## Environment
 
 - rae `0.16.0`; `~/.reverse-api/config.json` = `{"sdk":"opencode"}` (free model, $0/run)
-- Node `22.16.0`; Python `3.14.0`; `requests 2.32.5`
-- No git repo yet (create in Phase 1)
+- Node `22.16.0`; Python `3.14.0` default; backend venv uses Python `3.12` (`E:\PYTHON\python.exe`) via `uv`
+- Git repo initialized; baseline `f201e62`
 - Working copy: `E:\trying apis\KOTOBA DECK\kotoba-deck`
 - Duplicate (byte-identical at audit): `E:\Bots\KOTOBA DECK\kotoba-deck` — keep one, archive the other
+- Backend: `backend/` (FastAPI + SQLAlchemy + Alembic + SQLite); DB `backend/data/kotoba.db` (~247 MB, ignored)
+- Datasets: `backend/data/JMdict_e.gz` (ignored); KANJIDIC2/Tatoeba/KanjiVG not downloaded yet
 
 ## Commands
 
 ```powershell
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
-npm run dev
+npm run dev                 # frontend on localhost:5173
+npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
+npm run backend:test        # pytest (15 tests)
 npm run lint
-npx tsc -p tsconfig.app.json --noEmit
+npm run build
+
+# Backend CLI (from backend/)
+Set-Location backend
+.\.venv\Scripts\python.exe -m app.cli stats
+.\.venv\Scripts\python.exe -m app.cli ingest-jmdict --path data\JMdict_e.gz --replace
 
 # rae preflight (no browser, no cost)
 reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
@@ -65,4 +75,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Do not start it until the user approves.
+See `docs/SESSION_STATE.md` → **Next action**. Immediate blocker: user exports `kotoba_deck_backup.json`, then POST it to `/api/vocab/import/legacy`.
