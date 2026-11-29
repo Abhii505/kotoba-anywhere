@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Last updated** | 2026-11-29 |
-| **Current phase** | Phase 1A (data safety + local dictionary slice) — **implementation complete; pending user backup export** |
-| **Next phase** | Phase 1B (kanji + sentences + SRS) — not started |
-| **Halt point** | Backend and dictionary slice are working. The user has not yet exported `kotoba_deck_backup.json`, so legacy vocabulary has not been imported into SQLite. |
+| **Current phase** | Phase 1A + Phase 2 (Universal Dictionary: standalone search + romaji) — **implementation complete; uncommitted** |
+| **Next phase** | Phase 3 (Kanji) — not started. Phase 1B deferred by user. |
+| **Halt point** | Phase 2 code is complete and verified. Nothing committed yet; waiting for explicit commit/push approval. Legacy backup import was skipped by the user. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,10 +16,10 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `f201e62` (`chore: baseline audit and handoff docs`). Phase 1A changes are currently uncommitted.
+- Git repo initialized; baseline commit `f201e62` (`chore: baseline audit and handoff docs`). Phase 1A committed and pushed as `3aef861`. Phase 2 changes are uncommitted.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~247 MB, git-ignored), loaded from `JMdict_e.gz`.
-- Frontend: `DictionaryPanel` now calls local `/api/dict/search` through the Vite proxy. The allorigins/Jisho path is gone.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; new standalone **Dictionary** view in the sidebar searches the same API with debounced queries. The allorigins/Jisho path is gone.
 - Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` all pass.
 
 ## What was done (Phase 1A)
@@ -32,33 +32,36 @@
 6. **Frontend rewire** — Vite proxy `/api` → `http://127.0.0.1:8000`; `DictionaryPanel` maps the local response into the existing `DictEntry` shape; cache still uses `kotoba_dict_cache`.
 7. **Quality** — `strict` on; removed `any` props and the sync `setState` effects; fixed lint; first backend test suite (15 tests).
 
+## What was done (Phase 2 — Universal Dictionary)
+
+1. **Romaji search** — `backend/app/services/romaji.py` converts Hepburn/Kunrei romaji to hiragana (digraphs, small kana, `n'`/`nn`, `m` before b/p/m, double consonants, `tch`/`matcha`).
+2. **Search integration** — `_form_candidates` helper in `search.py`; Latin queries of length ≥3 also search romaji-derived kana at ranks 0.5 (exact) / 1.5 (prefix). English gloss search is unchanged.
+3. **Tests** — `tests/test_romaji.py` plus `test_search_romaji` / `test_search_romaji_neko`; suite now **20 passed**.
+4. **Dictionary UI** — new `'dictionary'` view with sidebar **Search** button: debounced `/api/dict/search?q=&limit=30`, result cards (headword, readings, meanings, POS, common badge), and a detail panel with numbered senses, POS/misc tags, cross-references, and JLPT.
+5. **Smoke test** — Vite proxy verified end-to-end: `http://localhost:5173/api/dict/search?q=neko` returns 猫.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
 - English lookup: `to eat` → 食べる; `food` → 食品.
-- Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index.
-- `npm run backend:test` → 15 passed.
+- Romaji lookup: `taberu` → 食べる; `neko` → 猫; `sushi` → 寿司; `kanpai` → 乾杯; `gakkou` → 学校; `toukyou` → 東京.
+- Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index; romaji 12–46 ms.
+- `npm run backend:test` → 20 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
-- Vite proxy verified: `http://localhost:5173/api/health` → `{"status":"ok"}`.
+- Vite proxy verified: `http://localhost:5173/api/health` → `{"status":"ok"}` and dictionary search through the proxy.
 
 ## Halt point / pending
 
-- **User must export `kotoba_deck_backup.json`** from the current app (sidebar → **Export Backup**) and keep it outside the repo.
-- Then import it (with the backend running):
-  ```powershell
-  Invoke-RestMethod -Method Post `
-    -Uri 'http://127.0.0.1:8000/api/vocab/import/legacy' `
-    -ContentType 'application/json' `
-    -InFile 'C:\path\to\kotoba_deck_backup.json'
-  ```
-  Expected response: `{ imported, linked, unlinked, skipped }`. The endpoint is tested with synthetic payloads, not with the real backup yet.
-- The frontend still treats `localStorage` as the source of truth for statuses; the API import is the bridge. Decide whether to switch the UI to `/api/vocab` in Phase 1A or 1B.
+- **Phase 2 is uncommitted.** Ask the user before committing/pushing.
+- Legacy backup import was explicitly skipped by the user. The endpoint remains available; `localStorage` is still the source of truth for statuses.
+- Frontend dictionary search is verified via the proxy; manual UI check in a browser is still worthwhile.
+- Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
 
 ## Next action
 
-1. Obtain the exported backup; validate its shape; POST to `/api/vocab/import/legacy`; record counts.
-2. Decide the localStorage → API cutover point.
-3. Phase 1B: ingest KANJIDIC2 + KanjiVG; kanji endpoints/UI; Tatoeba sentences; SRS schema/UI.
+1. Ask for approval to commit Phase 2.
+2. Phase 3: ingest KANJIDIC2 + KanjiVG; kanji endpoints/UI. Tatoeba sentences and SRS remain later phases.
+3. Revisit the legacy import + localStorage → API cutover when the user wants it.
 
 ## Commands
 
@@ -91,4 +94,5 @@ npm run build
 | Date | Change |
 |---|---|
 | 2026-11-28 | Phase 0 audit complete; rae Jisho + Jotoba captures; report and handoff docs written. |
-| 2026-11-29 | Phase 1A implemented: git baseline, FastAPI/SQLite backend, JMdict ingest, dictionary/vocab APIs, frontend rewire, strict/lint/build/tests green. Pending real backup import. |
+| 2026-11-29 | Phase 1A implemented: git baseline, FastAPI/SQLite backend, JMdict ingest, dictionary/vocab APIs, frontend rewire, strict/lint/build/tests green. Committed as `3aef861`. |
+| 2026-11-29 | Phase 2 implemented: romaji→hiragana search, 5 new tests (20 total), standalone Dictionary view with detail panel. Uncommitted. |

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..models import DictEntry, Sense
 from ..schemas import EntryOut, FormOut, SenseOut
 from .normalize import is_latin, normalize
+from .romaji import romaji_to_hiragana
 
 _MAX_CANDIDATES = 200
 
@@ -25,15 +26,10 @@ def _fts_trigram_query(query: str) -> str:
     return f'"{escaped}"'
 
 
-def _candidate_scores(db: Session, normalized_query: str) -> dict[int, float]:
-    scores: dict[int, float] = {}
-
-    def add(entry_id: int, rank: float) -> None:
-        current = scores.get(entry_id)
-        if current is None or rank < current:
-            scores[entry_id] = rank
-
-    upper = normalized_query + "\uffff"
+def _form_candidates(
+    db: Session, query: str, exact_rank: float, prefix_rank: float
+) -> list[tuple[int, float]]:
+    upper = query + "\uffff"
     rows = db.execute(
         text(
             """
@@ -49,10 +45,30 @@ def _candidate_scores(db: Session, normalized_query: str) -> dict[int, float]:
             LIMIT :cap
             """
         ),
-        {"q": normalized_query, "upper": upper, "cap": _MAX_CANDIDATES},
+        {"q": query, "upper": upper, "cap": _MAX_CANDIDATES},
     ).all()
-    for entry_id, rank in rows:
-        add(int(entry_id), float(rank))
+    return [
+        (int(entry_id), exact_rank if int(rank) == 0 else prefix_rank)
+        for entry_id, rank in rows
+    ]
+
+
+def _candidate_scores(db: Session, normalized_query: str) -> dict[int, float]:
+    scores: dict[int, float] = {}
+
+    def add(entry_id: int, rank: float) -> None:
+        current = scores.get(entry_id)
+        if current is None or rank < current:
+            scores[entry_id] = rank
+
+    for entry_id, score in _form_candidates(db, normalized_query, 0.0, 1.0):
+        add(entry_id, score)
+
+    if is_latin(normalized_query) and len(normalized_query) >= 3:
+        romaji_kana = romaji_to_hiragana(normalized_query)
+        if romaji_kana:
+            for entry_id, score in _form_candidates(db, romaji_kana, 0.5, 1.5):
+                add(entry_id, score)
 
     if is_latin(normalized_query):
         exact_rows = db.execute(

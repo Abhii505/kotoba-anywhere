@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phase 1A (local dictionary slice) implemented. Backend, JMdict ingest, dictionary/vocab APIs, and frontend rewire are working. **Pending: user exports `kotoba_deck_backup.json` and imports it.**
+- **Status:** Phase 1A (local dictionary slice) committed as `3aef861`. Phase 2 (Universal Dictionary: romaji search + standalone Dictionary view) implemented and verified; **uncommitted**. Legacy backup import was skipped by the user.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -21,8 +21,8 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 ## Hard rules
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
-- **Phase 1A is approved.** Do not start Phase 1B or later without explicit approval.
-- **Never commit, amend, or push unless the user explicitly asks.** The baseline commit `f201e62` exists; Phase 1A changes are uncommitted.
+- **Phase 1A and Phase 2 are approved.** Do not start Phase 3 or later without explicit approval.
+- **Never commit, amend, or push unless the user explicitly asks.** Baseline `f201e62` and Phase 1A `3aef861` are committed; Phase 2 changes are uncommitted.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
 - **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0. Add attribution ("About / Sources") and keep datasets updated.
@@ -60,7 +60,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
 npm run dev                 # frontend on localhost:5173
 npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
-npm run backend:test        # pytest (15 tests)
+npm run backend:test        # pytest (20 tests)
 npm run lint
 npm run build
 
@@ -75,4 +75,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Immediate blocker: user exports `kotoba_deck_backup.json`, then POST it to `/api/vocab/import/legacy`.
+See `docs/SESSION_STATE.md` → **Next action**. Immediate step: ask for approval to commit Phase 2. Phase 3 (kanji) starts only after that.

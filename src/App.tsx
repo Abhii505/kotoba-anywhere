@@ -4,7 +4,7 @@ import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary';
 
 interface DictEntry {
   reading: string;
@@ -14,11 +14,30 @@ interface DictEntry {
   jlpt: string;
 }
 
+interface SearchForm {
+  text: string;
+  reading: string | null;
+  kind: string;
+  is_primary: boolean;
+}
+
+interface SearchSense {
+  pos: string[];
+  misc: string[];
+  xref: string[];
+  glosses: string[];
+}
+
 interface SearchResult {
+  id: number;
+  source_id: string;
+  is_common: boolean;
+  jlpt: string | null;
+  forms: SearchForm[];
   readings: string[];
   meanings: string[];
   pos: string[];
-  jlpt: string | null;
+  senses: SearchSense[];
 }
 
 interface SearchResponse {
@@ -119,7 +138,7 @@ export default function App() {
       if (!matchesSearch) return false;
 
       // 2. View Mode Filter
-      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study') return true;
+      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study' || viewMode === 'dictionary') return true;
 
       const tokens = tokenize(phrase.jp).filter(t => t.isWordLike).map(t => t.segment);
       if (viewMode === 'new') return tokens.some(t => vocabStatuses[t] === 'new');
@@ -144,6 +163,7 @@ export default function App() {
 
           <nav className="space-y-2">
             <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
+            <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -177,6 +197,8 @@ export default function App() {
           <StatsView phrases={PHRASES} statuses={vocabStatuses} />
         ) : viewMode === 'study' ? (
           <StudyMode phrases={filteredPhrases} statuses={vocabStatuses} setSelectedWord={setSelectedWord} />
+        ) : viewMode === 'dictionary' ? (
+          <DictionaryView />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -398,6 +420,176 @@ function DictionaryPanel({ word, status, cache, onClose, onStatusChange, updateC
         </div>
       ) : (
         <div className="text-deck-muted italic">No dictionary result found.</div>
+      )}
+    </div>
+  );
+}
+
+function headline(entry: SearchResult): string {
+  const kanji = entry.forms.filter((form) => form.kind !== 'kana').map((form) => form.text);
+  return (kanji.length > 0 ? kanji.join(' / ') : entry.forms[0]?.text) ?? '';
+}
+
+function DictionaryView() {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<SearchResult | null>(null);
+  const trimmed = query.trim();
+
+  useEffect(() => {
+    if (!trimmed) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      fetch(`/api/dict/search?q=${encodeURIComponent(trimmed)}&limit=30`, {
+        signal: controller.signal,
+      })
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json() as Promise<SearchResponse>;
+        })
+        .then((data) => {
+          if (cancelled) return;
+          setResults(data.results);
+          setSearched(true);
+          setSelected(data.results[0] ?? null);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          setError('Dictionary search failed. Is the backend running?');
+          setResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [trimmed]);
+
+  return (
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <header className="mb-8">
+        <h2 className="text-2xl font-semibold mb-1">Dictionary</h2>
+        <p className="text-deck-muted text-sm mb-6">Offline search across kanji, kana, romaji, and English.</p>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-deck-muted w-5 h-5" />
+          <input
+            autoFocus
+            type="text"
+            placeholder="食べる, たべる, taberu, to eat..."
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="w-full bg-deck-surface border border-deck-border rounded-lg py-3 pl-10 pr-4 text-deck-text focus:outline-none focus:border-deck-muted transition-colors placeholder:text-[#555]"
+          />
+        </div>
+      </header>
+
+      {!trimmed ? (
+        <div className="py-16 text-center text-deck-muted">
+          Search the local JMdict database. Try{' '}
+          <span className="text-deck-text">猫</span>, <span className="text-deck-text">taberu</span>, or{' '}
+          <span className="text-deck-text">food</span>.
+        </div>
+      ) : loading ? (
+        <div className="py-12 text-center text-deck-muted animate-pulse">Searching...</div>
+      ) : error ? (
+        <div className="py-12 text-center text-red-400">{error}</div>
+      ) : searched && results.length === 0 ? (
+        <div className="py-12 text-center text-deck-muted">No results for “{trimmed}”.</div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+          <div className="space-y-3">
+            {results.map((result) => (
+              <button
+                key={result.id}
+                onClick={() => setSelected(result)}
+                className={`w-full text-left bg-deck-surface border rounded-xl p-4 transition-colors ${
+                  selected?.id === result.id ? 'border-deck-muted' : 'border-deck-border hover:border-[#444]'
+                }`}
+              >
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-xl font-jp font-semibold">{headline(result)}</span>
+                  {result.readings[0] && (
+                    <span className="text-sm text-deck-muted font-jp">{result.readings.join(' / ')}</span>
+                  )}
+                  {result.is_common && (
+                    <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-deck-border text-deck-muted">
+                      common
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-deck-text/90 mt-2 line-clamp-2">{result.meanings.slice(0, 3).join('; ')}</p>
+                {result.pos[0] && <p className="text-xs text-deck-muted mt-2 truncate">{result.pos[0]}</p>}
+              </button>
+            ))}
+          </div>
+          <aside className="sticky top-6">
+            {selected ? (
+              <DictionaryDetail entry={selected} />
+            ) : (
+              <div className="text-deck-muted text-sm">Select a result.</div>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DictionaryDetail({ entry }: { entry: SearchResult }) {
+  return (
+    <div className="bg-deck-surface border border-deck-border rounded-xl p-5">
+      <div className="flex items-baseline justify-between gap-2 flex-wrap">
+        <h3 className="text-2xl font-jp font-bold">{headline(entry)}</h3>
+        {entry.is_common && (
+          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-deck-border text-deck-muted">
+            common
+          </span>
+        )}
+      </div>
+      {entry.readings.length > 0 && (
+        <p className="text-sm text-deck-muted font-jp mt-1">{entry.readings.join(' / ')}</p>
+      )}
+      <div className="mt-4 space-y-4">
+        {entry.senses.map((sense, index) => (
+          <div key={index} className="border-t border-deck-border pt-3 first:border-t-0 first:pt-0">
+            <div className="flex items-center gap-2 flex-wrap mb-1">
+              <span className="text-xs text-deck-muted">{index + 1}.</span>
+              {sense.pos.map((pos) => (
+                <span
+                  key={pos}
+                  title={pos}
+                  className="inline-block max-w-full truncate text-[10px] px-1.5 py-0.5 rounded bg-deck-bg text-deck-muted"
+                >
+                  {pos}
+                </span>
+              ))}
+              {sense.misc.map((misc) => (
+                <span key={misc} className="text-[10px] px-1.5 py-0.5 rounded bg-deck-bg text-status-seen">
+                  {misc}
+                </span>
+              ))}
+            </div>
+            <p className="text-sm text-deck-text leading-relaxed">{sense.glosses.join('; ')}</p>
+            {sense.xref.length > 0 && (
+              <p className="text-xs text-deck-muted mt-1">See: {sense.xref.join(', ')}</p>
+            )}
+          </div>
+        ))}
+      </div>
+      {entry.jlpt && (
+        <div className="mt-4 pt-3 border-t border-deck-border text-xs text-status-seen">{entry.jlpt}</div>
       )}
     </div>
   );

@@ -18,6 +18,16 @@ def test_search_by_hiragana(client, seeded):
     assert data["results"][0]["source_id"] == "1000000"
 
 
+def test_search_by_romaji(client, seeded):
+    data = _search(client, "taberu")
+    assert data["results"][0]["source_id"] == "1000000"
+
+
+def test_search_romaji_neko(client, seeded):
+    data = _search(client, "neko")
+    assert data["results"][0]["source_id"] == "1000010"
+
+
 def test_search_normalizes_katakana(client, seeded):
     data = _search(client, "ネコ")
     assert data["results"][0]["source_id"] == "1000010"
