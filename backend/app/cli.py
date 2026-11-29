@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .db import default_db_path, get_database_url
 from .services.ingest_jmdict import ingest_jmdict
+from .services.ingest_kanji import ingest_kanjidic, ingest_kanjivg, link_kanji_words
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -59,6 +60,8 @@ def cmd_stats(args: argparse.Namespace) -> None:
             "senses",
             "glosses",
             "kanji",
+            "kanji_components",
+            "word_kanji",
             "sentences",
             "vocab_items",
             "cards",
@@ -70,6 +73,35 @@ def cmd_stats(args: argparse.Namespace) -> None:
             print(f"{table}: {count}")
     finally:
         conn.close()
+
+
+def cmd_ingest_kanjidic(args: argparse.Namespace) -> None:
+    result = ingest_kanjidic(
+        path=Path(args.path),
+        db_path=_db_path(args.db),
+        limit=args.limit,
+        replace=args.replace,
+    )
+    for key, value in result.items():
+        print(f"{key}: {value}")
+
+
+def cmd_ingest_kanjivg(args: argparse.Namespace) -> None:
+    result = ingest_kanjivg(
+        path=Path(args.path),
+        db_path=_db_path(args.db),
+        output_dir=Path(args.output),
+        limit=args.limit,
+        replace=args.replace,
+    )
+    for key, value in result.items():
+        print(f"{key}: {value}")
+
+
+def cmd_link_kanji_words(args: argparse.Namespace) -> None:
+    result = link_kanji_words(db_path=_db_path(args.db))
+    for key, value in result.items():
+        print(f"{key}: {value}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -89,6 +121,29 @@ def build_parser() -> argparse.ArgumentParser:
     stats = sub.add_parser("stats", help="Show row counts")
     stats.add_argument("--db", default=None)
     stats.set_defaults(func=cmd_stats)
+
+    kanjidic = sub.add_parser("ingest-kanjidic", help="Load KANJIDIC2 into SQLite")
+    kanjidic.add_argument("--path", default=str(_ROOT / "data" / "kanjidic2.xml.gz"))
+    kanjidic.add_argument("--db", default=None)
+    kanjidic.add_argument("--limit", type=int, default=None)
+    kanjidic.add_argument("--replace", action="store_true")
+    kanjidic.set_defaults(func=cmd_ingest_kanjidic)
+
+    kanjivg = sub.add_parser(
+        "ingest-kanjivg", help="Extract KanjiVG SVGs and components"
+    )
+    kanjivg.add_argument("--path", default=str(_ROOT / "data" / "kanjivg-all.zip"))
+    kanjivg.add_argument("--output", default=str(_ROOT / "data" / "kanjivg"))
+    kanjivg.add_argument("--db", default=None)
+    kanjivg.add_argument("--limit", type=int, default=None)
+    kanjivg.add_argument("--replace", action="store_true")
+    kanjivg.set_defaults(func=cmd_ingest_kanjivg)
+
+    link = sub.add_parser(
+        "link-kanji-words", help="Index dictionary entries by kanji literal"
+    )
+    link.add_argument("--db", default=None)
+    link.set_defaults(func=cmd_link_kanji_words)
 
     return parser
 

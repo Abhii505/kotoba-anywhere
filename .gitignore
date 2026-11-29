@@ -30,6 +30,7 @@ backend/data/*.db-wal
 backend/data/*.db-shm
 backend/data/*.gz
 backend/data/*.zip
+backend/data/kanjivg/
 __pycache__/
 *.py[cod]
 .pytest_cache/

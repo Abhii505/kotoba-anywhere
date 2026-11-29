@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import dictionary, vocab
+from .routers import dictionary, kanji, vocab
 
 app = FastAPI(title="Kotoba Everywhere API", version="0.1.0")
 
@@ -18,6 +18,7 @@ app.add_middleware(
 )
 
 app.include_router(dictionary.router, prefix="/api")
+app.include_router(kanji.router, prefix="/api")
 app.include_router(vocab.router, prefix="/api")
 
 

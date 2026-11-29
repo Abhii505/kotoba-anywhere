@@ -44,6 +44,29 @@ class SearchResponse(BaseModel):
     results: list[EntryOut] = Field(default_factory=list)
 
 
+class KanjiComponentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    component: str
+    kind: str
+
+
+class KanjiOut(BaseModel):
+    literal: str
+    stroke_count: int | None = None
+    grade: int | None = None
+    jlpt: str | None = None
+    frequency: int | None = None
+    radical: str | None = None
+    skip: str | None = None
+    meanings: list[str] = Field(default_factory=list)
+    on_readings: list[str] = Field(default_factory=list)
+    kun_readings: list[str] = Field(default_factory=list)
+    nanori: list[str] = Field(default_factory=list)
+    components: list[KanjiComponentOut] = Field(default_factory=list)
+    has_svg: bool = False
+
+
 class LegacyImportRequest(BaseModel):
     vocabStatuses: dict[str, str] = Field(default_factory=dict)
     dictCache: dict[str, dict[str, Any]] = Field(default_factory=dict)

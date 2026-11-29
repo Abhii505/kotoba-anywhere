@@ -3,7 +3,7 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: Phase 1A implemented (backend + local dictionary). Pending user backup import.
+> Status: Phase 1A + Phase 2 committed. Phase 3 (kanji explorer) implemented, uncommitted.
 
 ## Run locally
 
@@ -17,6 +17,12 @@ uv pip install --python '.venv\Scripts\python.exe' -r requirements-dev.txt
 # Put JMdict_e.gz in backend/data/ first (EDRDG, CC BY-SA 4.0)
 .\.venv\Scripts\python.exe -m app.cli init-db
 .\.venv\Scripts\python.exe -m app.cli ingest-jmdict --path data\JMdict_e.gz
+
+# Optional kanji data: kanjidic2.xml.gz (EDRDG, CC BY-SA 4.0)
+# and kanjivg-all.zip (KanjiVG, CC BY-SA 3.0) in backend/data/
+.\.venv\Scripts\python.exe -m app.cli ingest-kanjidic
+.\.venv\Scripts\python.exe -m app.cli ingest-kanjivg
+.\.venv\Scripts\python.exe -m app.cli link-kanji-words
 Set-Location ..
 
 # Terminal 1: API

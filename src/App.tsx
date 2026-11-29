@@ -1,10 +1,10 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji';
 
 interface DictEntry {
   reading: string;
@@ -42,6 +42,27 @@ interface SearchResult {
 
 interface SearchResponse {
   results: SearchResult[];
+}
+
+interface KanjiComponent {
+  component: string;
+  kind: string;
+}
+
+interface KanjiResult {
+  literal: string;
+  stroke_count: number | null;
+  grade: number | null;
+  jlpt: string | null;
+  frequency: number | null;
+  radical: string | null;
+  skip: string | null;
+  meanings: string[];
+  on_readings: string[];
+  kun_readings: string[];
+  nanori: string[];
+  components: KanjiComponent[];
+  has_svg: boolean;
 }
 
 type Token = { segment: string; isWordLike: boolean };
@@ -138,7 +159,7 @@ export default function App() {
       if (!matchesSearch) return false;
 
       // 2. View Mode Filter
-      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study' || viewMode === 'dictionary') return true;
+      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study' || viewMode === 'dictionary' || viewMode === 'kanji') return true;
 
       const tokens = tokenize(phrase.jp).filter(t => t.isWordLike).map(t => t.segment);
       if (viewMode === 'new') return tokens.some(t => vocabStatuses[t] === 'new');
@@ -164,6 +185,7 @@ export default function App() {
           <nav className="space-y-2">
             <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
             <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
+            <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -199,6 +221,8 @@ export default function App() {
           <StudyMode phrases={filteredPhrases} statuses={vocabStatuses} setSelectedWord={setSelectedWord} />
         ) : viewMode === 'dictionary' ? (
           <DictionaryView />
+        ) : viewMode === 'kanji' ? (
+          <KanjiView />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -591,6 +615,254 @@ function DictionaryDetail({ entry }: { entry: SearchResult }) {
       {entry.jlpt && (
         <div className="mt-4 pt-3 border-t border-deck-border text-xs text-status-seen">{entry.jlpt}</div>
       )}
+    </div>
+  );
+}
+
+const QUICK_KANJI = ['猫', '日', '食', '水', '人', '大', '学', '生', '語', '車'];
+
+function KanjiView() {
+  const [input, setInput] = useState('猫');
+  const [literal, setLiteral] = useState('猫');
+  const valid = Array.from(input.trim()).length === 1;
+
+  return (
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <header className="mb-8">
+        <h2 className="text-2xl font-semibold mb-1">Kanji</h2>
+        <p className="text-deck-muted text-sm mb-6">
+          Readings, radicals, components, stroke order, and linked vocabulary.
+        </p>
+        <form
+          className="flex gap-2 max-w-md"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const next = input.trim();
+            if (Array.from(next).length === 1) setLiteral(next);
+          }}
+        >
+          <input
+            type="text"
+            value={input}
+            maxLength={4}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="One kanji, e.g. 猫"
+            className="flex-1 bg-deck-surface border border-deck-border rounded-lg py-3 px-4 text-center text-2xl font-jp text-deck-text focus:outline-none focus:border-deck-muted transition-colors placeholder:text-sm placeholder:font-sans placeholder:text-[#555]"
+          />
+          <button
+            type="submit"
+            disabled={!valid}
+            className="px-5 py-2 rounded-lg bg-deck-text text-deck-bg font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Look up
+          </button>
+        </form>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {QUICK_KANJI.map((item) => (
+            <button
+              key={item}
+              onClick={() => {
+                setInput(item);
+                setLiteral(item);
+              }}
+              className={`w-10 h-10 rounded-lg border text-lg font-jp transition-colors ${
+                literal === item
+                  ? 'border-deck-muted bg-deck-surface text-deck-text'
+                  : 'border-deck-border text-deck-muted hover:border-[#555] hover:text-deck-text'
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <KanjiDetail key={literal} literal={literal} />
+
+      <p className="text-[11px] text-deck-muted mt-8 border-t border-deck-border pt-4">
+        Kanji data: KANJIDIC2 (CC BY-SA 4.0) · Stroke diagrams: KanjiVG © Ulrich Apel (CC BY-SA 3.0)
+      </p>
+    </div>
+  );
+}
+
+function KanjiDetail({ literal }: { literal: string }) {
+  const [kanji, setKanji] = useState<KanjiResult | null>(null);
+  const [words, setWords] = useState<SearchResult[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    const detailUrl = `/api/kanji/${encodeURIComponent(literal)}`;
+    Promise.all([
+      fetch(detailUrl, { signal: controller.signal }).then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<KanjiResult>;
+      }),
+      fetch(`${detailUrl}/words?limit=24`, { signal: controller.signal })
+        .then((response) => (response.ok ? (response.json() as Promise<SearchResult[]>) : []))
+        .catch(() => [] as SearchResult[]),
+    ])
+      .then(([detail, wordList]) => {
+        if (cancelled) return;
+        setKanji(detail);
+        setWords(wordList);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError('Kanji not found. Try another character.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [literal]);
+
+  if (loading) {
+    return <div className="py-16 text-center text-deck-muted animate-pulse">Looking up {literal}...</div>;
+  }
+  if (error || !kanji) {
+    return <div className="py-16 text-center text-red-400">{error ?? 'Kanji not found.'}</div>;
+  }
+
+  const facts: Array<{ label: string; value: string | number }> = [];
+  if (kanji.stroke_count != null) facts.push({ label: 'Strokes', value: kanji.stroke_count });
+  if (kanji.grade != null) facts.push({ label: 'Grade', value: kanji.grade });
+  if (kanji.jlpt) facts.push({ label: 'JLPT (old)', value: kanji.jlpt });
+  if (kanji.frequency != null) facts.push({ label: 'Frequency', value: `#${kanji.frequency}` });
+  if (kanji.radical) facts.push({ label: 'Radical', value: kanji.radical });
+  if (kanji.skip) facts.push({ label: 'SKIP', value: kanji.skip });
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6 items-start">
+      <div className="bg-deck-surface border border-deck-border rounded-xl p-5 flex flex-col items-center">
+        <div className="bg-white rounded-xl p-3 w-56 h-56 flex items-center justify-center">
+          {kanji.has_svg ? (
+            <KanjiSvg literal={literal} />
+          ) : (
+            <span className="text-7xl font-jp leading-none text-black">{literal}</span>
+          )}
+        </div>
+        <div className="text-4xl font-jp font-semibold mt-4">{literal}</div>
+        {facts.length > 0 && (
+          <dl className="w-full mt-5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            {facts.map((fact) => (
+              <div key={fact.label} className="flex flex-col">
+                <dt className="text-[10px] uppercase tracking-wider text-deck-muted">{fact.label}</dt>
+                <dd className="font-jp">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+
+      <div className="space-y-6">
+        <section>
+          <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">
+            Meaning
+          </h3>
+          <p className="text-lg">{kanji.meanings.join('; ') || 'No English meaning listed.'}</p>
+        </section>
+
+        {(kanji.on_readings.length > 0 || kanji.kun_readings.length > 0 || kanji.nanori.length > 0) && (
+          <section>
+            <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">
+              Readings
+            </h3>
+            <div className="space-y-2">
+              <ReadingRow label="On" values={kanji.on_readings} />
+              <ReadingRow label="Kun" values={kanji.kun_readings} />
+              <ReadingRow label="Nanori" values={kanji.nanori} />
+            </div>
+          </section>
+        )}
+
+        {kanji.components.length > 0 && (
+          <section>
+            <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">
+              Components
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {kanji.components.map((item) => (
+                <span
+                  key={`${item.component}-${item.kind}`}
+                  title={item.kind}
+                  className={`px-2.5 py-1 rounded-lg text-lg font-jp ${
+                    item.kind === 'radical'
+                      ? 'bg-deck-bg text-status-seen'
+                      : item.kind === 'original'
+                        ? 'bg-deck-bg text-deck-muted'
+                        : 'bg-deck-bg text-deck-text'
+                  }`}
+                >
+                  {item.component}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section>
+          <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">
+            Words with {literal}
+          </h3>
+          {words.length === 0 ? (
+            <p className="text-sm text-deck-muted">No linked dictionary entries yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {words.map((word) => (
+                <div key={word.id} className="bg-deck-surface border border-deck-border rounded-lg p-3">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-lg font-jp">{headline(word)}</span>
+                    {word.readings[0] && (
+                      <span className="text-xs text-deck-muted font-jp">{word.readings.join(' / ')}</span>
+                    )}
+                  </div>
+                  <p className="text-sm text-deck-muted mt-1 line-clamp-2">
+                    {word.meanings.slice(0, 2).join('; ')}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function KanjiSvg({ literal }: { literal: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <span className="text-7xl font-jp leading-none text-black">{literal}</span>;
+  }
+  return (
+    <img
+      src={`/api/kanji/${encodeURIComponent(literal)}/svg`}
+      alt={`Stroke order for ${literal}`}
+      className="w-full h-full"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function ReadingRow({ label, values }: { label: string; values: string[] }) {
+  if (values.length === 0) return null;
+  return (
+    <div className="flex gap-2 flex-wrap items-baseline">
+      <span className="text-xs text-deck-muted w-14 shrink-0">{label}</span>
+      {values.map((value) => (
+        <span key={value} className="px-2 py-1 bg-deck-bg rounded text-sm font-jp">
+          {value}
+        </span>
+      ))}
     </div>
   );
 }

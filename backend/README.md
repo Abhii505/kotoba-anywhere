@@ -21,6 +21,21 @@ Download `JMdict_e.gz` into `backend/data/` (EDRDG, CC BY-SA 4.0), then:
 
 Use `--limit 500` for a quick smoke test and `--replace` to rebuild.
 
+## Load kanji data
+
+Download `kanjidic2.xml.gz` (EDRDG, CC BY-SA 4.0) and `kanjivg-all.zip`
+(KanjiVG, CC BY-SA 3.0) into `backend/data/`, then:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli ingest-kanjidic
+.\.venv\Scripts\python.exe -m app.cli ingest-kanjivg
+.\.venv\Scripts\python.exe -m app.cli link-kanji-words
+```
+
+`ingest-kanjivg` extracts the base SVGs to `backend/data/kanjivg/` (ignored by git),
+stores components/radicals, and `link-kanji-words` indexes dictionary entries by
+kanji literal. Use `--replace` to rebuild a dataset and `--limit` for smoke tests.
+
 ## Run
 
 ```powershell
@@ -32,6 +47,9 @@ Endpoints:
 - `GET /api/health`
 - `GET /api/dict/search?q=食べる&limit=20`
 - `GET /api/dict/entries/{id}`
+- `GET /api/kanji/{literal}`
+- `GET /api/kanji/{literal}/words?limit=20`
+- `GET /api/kanji/{literal}/svg`
 - `POST /api/vocab/import/legacy`
 - `GET /api/vocab`
 - `GET /api/vocab/export`
@@ -46,5 +64,7 @@ Endpoints:
 ## Database
 
 Default path: `backend/data/kotoba.db`. Override with `KOTOBA_DB=/absolute/path.db`.
+KanjiVG SVGs are read from `backend/data/kanjivg/`; override with
+`KOTOBA_KANJIVG=/absolute/path/kanjivg`.
 
 Schema lives in `migrations/`; `python -m app.cli init-db` runs `alembic upgrade head`.
