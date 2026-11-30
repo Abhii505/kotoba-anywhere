@@ -43,7 +43,7 @@ def test_export_and_patch(client, seeded):
     exported = client.get("/api/vocab/export")
     assert exported.status_code == 200
     body = exported.json()
-    assert body["version"] == 2
+    assert body["version"] == 3
     assert len(body["items"]) == 1
 
     patched = client.patch(f"/api/vocab/{item_id}", json={"state": "seen", "favorite": True})

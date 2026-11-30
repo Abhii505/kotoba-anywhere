@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phase 1A (`6ab5b48`), Phase 2 (`828e531`), and Phase 3 (Kanji Explorer: KANJIDIC2 + KanjiVG ingest, kanji API + UI) are committed. Legacy backup import was skipped by the user. Phase 4 not started.
+- **Status:** Phase 1A (`6ab5b48`), Phase 2 (`828e531`), and Phase 3 (`1fec8f5`, Kanji Explorer) are committed and pushed. Phase 4 (Vocabulary Vault: DB-backed vocab, collections, tags, notes, favourites, v3 export/import, Vault UI) is implemented but **uncommitted**. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -21,8 +21,8 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 ## Hard rules
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
-- **Phase 1A, Phase 2, and Phase 3 are approved.** Do not start Phase 4 or later without explicit approval.
-- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 are committed. History was re-authored to `Abhii505`; the remote still has the pre-rewrite commits, so publishing requires a force-push.
+- **Phases 1A–4 are approved.** Do not start Phase 5 or later without explicit approval.
+- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 `1fec8f5` are committed and pushed. Phase 4 changes are uncommitted. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
 - **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0. Add attribution ("About / Sources") and keep datasets updated.
@@ -60,7 +60,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
 npm run dev                 # frontend on localhost:5173
 npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
-npm run backend:test        # pytest (25 tests)
+npm run backend:test        # pytest (29 tests)
 npm run lint
 npm run build
 
@@ -78,4 +78,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Phase 4 (Vocabulary Vault) starts only after explicit approval. Do not push the rewritten history without asking.
+See `docs/SESSION_STATE.md` → **Next action**. Phase 4 is implemented and awaiting user review/approval before commit. Do not push without asking.

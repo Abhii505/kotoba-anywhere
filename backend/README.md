@@ -51,9 +51,16 @@ Endpoints:
 - `GET /api/kanji/{literal}/words?limit=20`
 - `GET /api/kanji/{literal}/svg`
 - `POST /api/vocab/import/legacy`
-- `GET /api/vocab`
-- `GET /api/vocab/export`
+- `POST /api/vocab` (upsert by surface)
+- `GET /api/vocab?state=&favorite=&collection_id=&tag=&q=&limit=&offset=`
+- `GET /api/vocab/{id}`
 - `PATCH /api/vocab/{id}`
+- `DELETE /api/vocab/{id}`
+- `DELETE /api/vocab` (reset progress)
+- `GET /api/vocab/export` (v3)
+- `POST /api/vocab/import` (v2/v3)
+- `GET/POST /api/collections` · `PATCH/DELETE /api/collections/{id}`
+- `GET/POST /api/tags` · `PATCH/DELETE /api/tags/{id}`
 
 ## Test
 

@@ -203,12 +203,24 @@ class Collection(Base):
         DateTime(timezone=True), nullable=False, default=utcnow
     )
 
+    vocab_items: Mapped[list[VocabItem]] = relationship(
+        secondary="vocab_collections",
+        back_populates="collections",
+        order_by="VocabItem.surface",
+    )
+
 
 class Tag(Base):
     __tablename__ = "tags"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+
+    vocab_items: Mapped[list[VocabItem]] = relationship(
+        secondary="vocab_tags",
+        back_populates="tags",
+        order_by="VocabItem.surface",
+    )
 
 
 class VocabTag(Base):
@@ -219,6 +231,17 @@ class VocabTag(Base):
     )
     tag_id: Mapped[int] = mapped_column(
         ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class VocabCollection(Base):
+    __tablename__ = "vocab_collections"
+
+    vocab_item_id: Mapped[int] = mapped_column(
+        ForeignKey("vocab_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    collection_id: Mapped[int] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), primary_key=True
     )
 
 
@@ -245,6 +268,16 @@ class VocabItem(Base):
 
     cards: Mapped[list[Card]] = relationship(
         back_populates="vocab_item", cascade="all, delete-orphan"
+    )
+    collections: Mapped[list[Collection]] = relationship(
+        secondary="vocab_collections",
+        back_populates="vocab_items",
+        order_by="Collection.name",
+    )
+    tags: Mapped[list[Tag]] = relationship(
+        secondary="vocab_tags",
+        back_populates="vocab_items",
+        order_by="Tag.name",
     )
 
 

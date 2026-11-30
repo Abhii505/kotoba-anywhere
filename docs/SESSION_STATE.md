@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-11-29 |
-| **Current phase** | Phase 1A, Phase 2, and Phase 3 (Kanji Explorer) — **committed** |
-| **Next phase** | Phase 4 (Vocabulary Vault) — not started. |
-| **Halt point** | Phase 3 committed and verified. User asked to stop. All commits were re-authored to `Abhii505`; the remote still has pre-rewrite history. Legacy backup import was skipped. |
+| **Last updated** | 2026-11-30 |
+| **Current phase** | Phase 4 (Vocabulary Vault) — **implemented, uncommitted** |
+| **Next phase** | Phase 5 — not started. |
+| **Halt point** | Phase 4 code, migration, tests, lint, and build are complete. User review/approval needed before commit. Phase 3 is pushed; remote is synced. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,12 +16,12 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 committed. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`; the remote still has the pre-rewrite history.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 `1fec8f5` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 4 changes are uncommitted.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~250 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`.
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
-- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary** and **Kanji** views are in the sidebar. The allorigins/Jisho path is gone.
-- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` all pass.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, and **Vocabulary Vault** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
+- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (29 tests) all pass. Migration `0002_vocab_vault` is applied to the real DB.
 
 ## What was done (Phase 1A)
 
@@ -50,6 +50,15 @@
 5. **UI** — new **Kanji** sidebar view: one-character lookup + quick picks, stroke diagram on a light panel, facts grid, readings (on/kun/nanori), components (radical/part/original), linked vocabulary, and KANJIDIC2/KanjiVG attribution.
 6. **Tests** — `tests/test_kanji.py` covers the KANJIDIC2 parser, KanjiVG component/radical parsing, detail/words/SVG endpoints, and 404s. Suite: **25 passed**.
 
+## What was done (Phase 4 — Vocabulary Vault)
+
+1. **Schema** — added `vocab_collections` join table; `VocabItem` now has `collections` and `tags` relationships. `Collection` and `Tag` have reverse relationships. Migration `0002_vocab_vault` uses `Base.metadata.create_all` so it is safe for fresh and existing DBs.
+2. **Vocab API** — `POST /api/vocab` upserts by surface and only updates explicitly supplied fields, so status-only writes preserve notes/favourites. Added `GET /api/vocab` filters (`state`, `favorite`, `collection_id`, `tag`, `q`, `limit`, `offset`), `GET/PATCH/DELETE /api/vocab/{id}`, and `DELETE /api/vocab` (reset progress).
+3. **Collections/tags API** — `GET/POST/PATCH/DELETE /api/collections` and `/api/tags`, with case-insensitive duplicate protection and association cleanup on delete.
+4. **Versioned transfer** — `GET /api/vocab/export` emits v3 with collection metadata and per-item collection/tag names; `POST /api/vocab/import` restores v3 (and accepts v2-shaped items). Legacy import remains available.
+5. **Frontend** — new **Vocabulary Vault** sidebar view: add/search/filter words, state/favourite editing, notes, collection checkboxes, comma-separated tags, collection/tag management, v3 export/import, and an explicit **Browser progress** import button. Phrase status buttons now upsert to the DB; API statuses hydrate `localStorage` on load.
+6. **Tests** — new `tests/test_vocab_vault.py` covers upsert preservation, collections/tags/filters, v3 round-trip, validation, delete, and reset. Suite: **29 passed**.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
@@ -57,24 +66,25 @@
 - Romaji lookup: `taberu` → 食べる; `neko` → 猫; `sushi` → 寿司; `kanpai` → 乾杯; `gakkou` → 学校; `toukyou` → 東京.
 - Kanji lookup: `猫` → 11 strokes, radical ⺨, components ⺨/犬/苗/艹/艸/田, 6 linked words; `日` → radical 日; `食` → radical 食; `𠮟` (astral plane) → radical 口, 3 linked words.
 - Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index; romaji 12–46 ms; kanji detail/words ~10–30 ms.
-- `npm run backend:test` → 25 passed.
+- `npm run backend:test` → 29 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
+- Alembic: `0002_vocab_vault (head)`; `vocab_collections` exists in the real DB.
 - Vite proxy verified: `/api/health`, dictionary search, `/api/kanji/猫`, and `/api/kanji/猫/svg` all work through `http://localhost:5173`.
 
 ## Halt point / pending
 
-- **Phase 3 is committed.** User asked to stop; do not start Phase 4 or push without explicit approval.
-- Local history was rewritten so every commit is authored/committed by `Abhii505`. The GitHub remote still points at the old `3aef861` history; publishing requires a force-push (`git push --force-with-lease origin master`).
-- Legacy backup import was explicitly skipped by the user. The endpoint remains available; `localStorage` is still the source of truth for statuses.
+- **Phase 4 is implemented but uncommitted.** Do not commit or push without explicit approval.
+- Phase 3 (`1fec8f5`) is pushed; `master` and `origin/master` are synced. No force-push is currently needed.
+- Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
-- Manual UI check in a browser is still worthwhile for both Dictionary and Kanji views.
+- Manual browser check of the new Vault (add/edit/filter/export/import) is still worthwhile.
 
 ## Next action
 
-1. Wait for explicit approval before Phase 4.
-2. Phase 4: Vocabulary Vault — DB-backed vocab, collections, tags, notes, favourites, versioned export.
-3. Revisit the legacy import + localStorage → API cutover when the user wants it.
+1. Review Phase 4 changes with the user.
+2. If approved, commit as one Phase 4 commit under `Abhii505`, then ask before pushing.
+3. Phase 5 only after explicit approval.
 
 ## Commands
 
@@ -103,7 +113,7 @@ npm run build
 - [ ] Move SQLite/data outside the repo for distribution?
 - [ ] JLPT source (external list) and labeling.
 - [ ] First enrichment provider: Jotoba (recommended) or Jisho.
-- [ ] localStorage → API cutover: Phase 1A or Phase 1B?
+- [x] localStorage → API cutover: DB is now the durable source; `localStorage` remains a cache/fallback.
 
 ## Changelog
 
@@ -112,5 +122,6 @@ npm run build
 | 2026-11-28 | Phase 0 audit complete; rae Jisho + Jotoba captures; report and handoff docs written. |
 | 2026-11-29 | Phase 1A implemented: git baseline, FastAPI/SQLite backend, JMdict ingest, dictionary/vocab APIs, frontend rewire, strict/lint/build/tests green. Committed as `6ab5b48`. |
 | 2026-11-29 | Phase 2 implemented: romaji→hiragana search, 5 new tests (20 total), standalone Dictionary view with detail panel. Committed as `828e531`. |
-| 2026-11-29 | Phase 3 implemented: KANJIDIC2 + KanjiVG ingest, 13,108 kanji / 6,431 SVGs / 505,645 word links, kanji API + UI, 25 tests. Committed. |
-| 2026-11-29 | All commits re-authored to `Abhii505`; hashes rewritten (`65d314d`, `6ab5b48`, `828e531`, Phase 3). Remote not yet force-pushed. |
+| 2026-11-29 | Phase 3 implemented: KANJIDIC2 + KanjiVG ingest, 13,108 kanji / 6,431 SVGs / 505,645 word links, kanji API + UI, 25 tests. Committed as `1fec8f5` and pushed. |
+| 2026-11-29 | All commits re-authored to `Abhii505`; hashes rewritten (`65d314d`, `6ab5b48`, `828e531`, `1fec8f5`). Remote force-pushed and verified. |
+| 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Uncommitted. |

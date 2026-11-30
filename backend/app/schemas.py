@@ -79,6 +79,40 @@ class LegacyImportResponse(BaseModel):
     skipped: int
 
 
+class CollectionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    color: str | None = None
+    created_at: datetime
+
+
+class CollectionCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    color: str | None = Field(default=None, max_length=16)
+
+
+class CollectionUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    color: str | None = Field(default=None, max_length=16)
+
+
+class TagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class TagCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class TagUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
 class VocabItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -89,17 +123,68 @@ class VocabItemOut(BaseModel):
     state: str
     notes: str
     favorite: bool
+    collections: list[CollectionOut] = Field(default_factory=list)
+    tags: list[TagOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+
+
+class VocabCreateRequest(BaseModel):
+    surface: str = Field(min_length=1, max_length=128)
+    state: str = "new"
+    notes: str = ""
+    favorite: bool = False
+    entry_id: int | None = None
+    collection_ids: list[int] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
 
 
 class VocabUpdateRequest(BaseModel):
     state: str | None = None
     notes: str | None = None
     favorite: bool | None = None
+    collection_ids: list[int] | None = None
+    tags: list[str] | None = None
+
+
+class VocabExportItem(BaseModel):
+    surface: str
+    normalized: str
+    entry_id: int | None = None
+    state: str
+    notes: str
+    favorite: bool
+    collections: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+
+
+class VocabImportItem(BaseModel):
+    surface: str = Field(min_length=1, max_length=128)
+    state: str = "new"
+    notes: str = ""
+    favorite: bool = False
+    entry_id: int | None = None
+    collections: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+
+
+class VocabImportRequest(BaseModel):
+    version: int = 3
+    items: list[VocabImportItem] = Field(default_factory=list)
+    collections: list[CollectionCreate] = Field(default_factory=list)
 
 
 class VocabExport(BaseModel):
-    version: int = 2
+    version: int = 3
     exportedAt: datetime
-    items: list[VocabItemOut] = Field(default_factory=list)
+    collections: list[CollectionOut] = Field(default_factory=list)
+    items: list[VocabExportItem] = Field(default_factory=list)
+
+
+class VocabImportResponse(BaseModel):
+    imported: int
+    created: int
+    updated: int
+    skipped: int = 0
+    collections: int
+    tags: int

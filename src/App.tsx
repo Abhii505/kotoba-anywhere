@@ -1,10 +1,10 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault';
 
 interface DictEntry {
   reading: string;
@@ -65,6 +65,32 @@ interface KanjiResult {
   has_svg: boolean;
 }
 
+interface VocabCollection {
+  id: number;
+  name: string;
+  color: string | null;
+  created_at: string;
+}
+
+interface VocabTag {
+  id: number;
+  name: string;
+}
+
+interface VocabItem {
+  id: number;
+  surface: string;
+  normalized: string;
+  entry_id: number | null;
+  state: WordStatus;
+  notes: string;
+  favorite: boolean;
+  collections: VocabCollection[];
+  tags: VocabTag[];
+  created_at: string;
+  updated_at: string;
+}
+
 type Token = { segment: string; isWordLike: boolean };
 
 // Tokenizer using standard browser Intl APIs (Zero dependencies, great fallback)
@@ -82,6 +108,25 @@ function readStored<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  const response = await fetch(url, { ...init, headers });
+  if (!response.ok) {
+    let message = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      if (typeof body.detail === 'string') message = body.detail;
+      else if (body.detail) message = JSON.stringify(body.detail);
+    } catch {
+      message = `HTTP ${response.status}`;
+    }
+    throw new Error(message);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
 }
 
 // --- MAIN APP COMPONENT ---
@@ -107,8 +152,28 @@ export default function App() {
     localStorage.setItem('kotoba_dict_cache', JSON.stringify(dictCache));
   }, [dictCache]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/vocab?limit=5000', { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<VocabItem[]>) : []))
+      .then((items) => {
+        if (!Array.isArray(items) || items.length === 0) return;
+        setVocabStatuses((prev) => {
+          const next = { ...prev };
+          for (const item of items) next[item.surface] = item.state;
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
   const updateWordStatus = (word: string, status: WordStatus) => {
     setVocabStatuses(prev => ({ ...prev, [word]: status }));
+    void apiRequest<VocabItem>('/api/vocab', {
+      method: 'POST',
+      body: JSON.stringify({ surface: word, state: status }),
+    }).catch(() => undefined);
   };
 
   const updateCache = useCallback((word: string, entry: DictEntry) => {
@@ -136,7 +201,16 @@ export default function App() {
           vocabStatuses?: Record<string, WordStatus>;
           dictCache?: Record<string, DictEntry>;
         };
-        if (parsed.vocabStatuses) setVocabStatuses(parsed.vocabStatuses);
+        if (parsed.vocabStatuses) {
+          setVocabStatuses(parsed.vocabStatuses);
+          void apiRequest<unknown>('/api/vocab/import/legacy', {
+            method: 'POST',
+            body: JSON.stringify({
+              vocabStatuses: parsed.vocabStatuses,
+              dictCache: parsed.dictCache ?? {},
+            }),
+          }).catch(() => undefined);
+        }
         if (parsed.dictCache) setDictCache(parsed.dictCache);
         alert('Progress imported successfully!');
       } catch {
@@ -186,6 +260,7 @@ export default function App() {
             <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
             <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
             <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
+            <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -204,7 +279,11 @@ export default function App() {
               <input type="file" className="hidden" accept=".json" onChange={handleImport} />
             </label>
             <button onClick={() => {
-              if (confirm('Clear all progress? This cannot be undone.')) { setVocabStatuses({}); setDictCache({}); }
+              if (confirm('Clear all progress? This cannot be undone.')) {
+                setVocabStatuses({});
+                setDictCache({});
+                void apiRequest<void>('/api/vocab', { method: 'DELETE' }).catch(() => undefined);
+              }
             }} className="flex items-center gap-2 text-sm text-red-500/70 hover:text-red-400 transition-colors w-full mt-4">
               <Trash2 size={14} /> Reset Progress
             </button>
@@ -223,6 +302,8 @@ export default function App() {
           <DictionaryView />
         ) : viewMode === 'kanji' ? (
           <KanjiView />
+        ) : viewMode === 'vault' ? (
+          <VaultView />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -1013,6 +1094,639 @@ function StatCard({ title, value, color = "text-deck-text" }: { title: string; v
     <div className="bg-deck-surface border border-deck-border rounded-xl p-5 flex flex-col justify-center">
       <span className="text-xs text-deck-muted uppercase tracking-wider mb-2 font-semibold">{title}</span>
       <span className={`text-3xl font-bold ${color}`}>{value}</span>
+    </div>
+  );
+}
+
+const STATUS_LABELS: Record<WordStatus, string> = {
+  new: 'New',
+  seen: 'Seen',
+  known: 'Known',
+};
+
+const STATUS_BADGES: Record<WordStatus, string> = {
+  new: 'bg-status-new/15 text-status-new',
+  seen: 'bg-status-seen/15 text-status-seen',
+  known: 'bg-status-known/15 text-status-known',
+};
+
+function VaultView() {
+  const [items, setItems] = useState<VocabItem[]>([]);
+  const [collections, setCollections] = useState<VocabCollection[]>([]);
+  const [tags, setTags] = useState<VocabTag[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [stateFilter, setStateFilter] = useState<'all' | 'favorite' | WordStatus>('all');
+  const [collectionFilter, setCollectionFilter] = useState<number | 'all'>('all');
+  const [tagFilter, setTagFilter] = useState<string>('all');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [newSurface, setNewSurface] = useState('');
+  const [newCollection, setNewCollection] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [nextItems, nextCollections, nextTags] = await Promise.all([
+        apiRequest<VocabItem[]>('/api/vocab?limit=5000'),
+        apiRequest<VocabCollection[]>('/api/collections'),
+        apiRequest<VocabTag[]>('/api/tags'),
+      ]);
+      setItems(nextItems);
+      setCollections(nextCollections);
+      setTags(nextTags);
+      setSelectedId((current) =>
+        current !== null && nextItems.some((item) => item.id === current) ? current : null
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load the vault.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiRequest<VocabItem[]>('/api/vocab?limit=5000'),
+      apiRequest<VocabCollection[]>('/api/collections'),
+      apiRequest<VocabTag[]>('/api/tags'),
+    ])
+      .then(([nextItems, nextCollections, nextTags]) => {
+        if (cancelled) return;
+        setItems(nextItems);
+        setCollections(nextCollections);
+        setTags(nextTags);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load the vault.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (stateFilter === 'favorite' && !item.favorite) return false;
+      if (stateFilter !== 'all' && stateFilter !== 'favorite' && item.state !== stateFilter) {
+        return false;
+      }
+      if (
+        collectionFilter !== 'all' &&
+        !item.collections.some((collection) => collection.id === collectionFilter)
+      ) {
+        return false;
+      }
+      if (tagFilter !== 'all' && !item.tags.some((tag) => tag.name === tagFilter)) {
+        return false;
+      }
+      if (!needle) return true;
+      return (
+        item.surface.toLowerCase().includes(needle) ||
+        item.normalized.toLowerCase().includes(needle) ||
+        item.notes.toLowerCase().includes(needle)
+      );
+    });
+  }, [items, query, stateFilter, collectionFilter, tagFilter]);
+
+  const selected = items.find((item) => item.id === selectedId) ?? null;
+
+  const addWord = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const surface = newSurface.trim();
+    if (!surface) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await apiRequest<VocabItem>('/api/vocab', {
+        method: 'POST',
+        body: JSON.stringify({ surface }),
+      });
+      setItems((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+      setSelectedId(created.id);
+      setNewSurface('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the word.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addCollection = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newCollection.trim();
+    if (!name) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest<VocabCollection>('/api/collections', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      });
+      setNewCollection('');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the collection.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteCollection = async (collection: VocabCollection) => {
+    if (!confirm(`Delete collection “${collection.name}”? Words will be kept.`)) return;
+    try {
+      await apiRequest<void>(`/api/collections/${collection.id}`, { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the collection.');
+    }
+  };
+
+  const deleteTag = async (tag: VocabTag) => {
+    if (!confirm(`Delete tag “${tag.name}”? Words will be kept.`)) return;
+    try {
+      await apiRequest<void>(`/api/tags/${tag.id}`, { method: 'DELETE' });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the tag.');
+    }
+  };
+
+  const exportVault = async () => {
+    try {
+      const data = await apiRequest<unknown>('/api/vocab/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'kotoba_vault_v3.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not export the vault.');
+    }
+  };
+
+  const importVault = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      await apiRequest('/api/vocab/import', {
+        method: 'POST',
+        body: JSON.stringify(parsed),
+      });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not import the vault.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const importBrowserProgress = async () => {
+    const vocabStatuses = readStored<Record<string, WordStatus>>('kotoba_vocab', {});
+    const dictCache = readStored<Record<string, DictEntry>>('kotoba_dict_cache', {});
+    if (Object.keys(vocabStatuses).length === 0) {
+      setError('No browser progress found to import.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest('/api/vocab/import/legacy', {
+        method: 'POST',
+        body: JSON.stringify({ vocabStatuses, dictCache }),
+      });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not import browser progress.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold mb-1">Vocabulary Vault</h2>
+          <p className="text-deck-muted text-sm">
+            Your saved words, notes, favourites, collections, and tags.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void exportVault()}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors"
+          >
+            <Download size={14} /> Export v3
+          </button>
+          <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors cursor-pointer">
+            <Upload size={14} /> Import v3
+            <input type="file" className="hidden" accept=".json" onChange={importVault} />
+          </label>
+          <button
+            onClick={() => void importBrowserProgress()}
+            disabled={busy}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors disabled:opacity-40"
+          >
+            <RefreshCw size={14} /> Browser progress
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+        <div className="space-y-4">
+          <form onSubmit={addWord} className="flex gap-2">
+            <input
+              value={newSurface}
+              onChange={(event) => setNewSurface(event.target.value)}
+              placeholder="Add a word, e.g. 猫"
+              className="flex-1 bg-deck-surface border border-deck-border rounded-lg py-2.5 px-4 font-jp text-deck-text focus:outline-none focus:border-deck-muted transition-colors placeholder:font-sans placeholder:text-[#555]"
+            />
+            <button
+              type="submit"
+              disabled={busy || !newSurface.trim()}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Plus size={15} /> Add
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-2">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-deck-muted w-4 h-4" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search words or notes..."
+                className="w-full bg-deck-surface border border-deck-border rounded-lg py-2 pl-9 pr-3 text-sm text-deck-text focus:outline-none focus:border-deck-muted transition-colors placeholder:text-[#555]"
+              />
+            </div>
+            <select
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value as 'all' | 'favorite' | WordStatus)}
+              className="bg-deck-surface border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+            >
+              <option value="all">All states</option>
+              <option value="favorite">Favourites</option>
+              <option value="new">New</option>
+              <option value="seen">Seen</option>
+              <option value="known">Known</option>
+            </select>
+            <select
+              value={collectionFilter}
+              onChange={(event) =>
+                setCollectionFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))
+              }
+              className="bg-deck-surface border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+            >
+              <option value="all">All collections</option>
+              {collections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={tagFilter}
+              onChange={(event) => setTagFilter(event.target.value)}
+              className="bg-deck-surface border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+            >
+              <option value="all">All tags</option>
+              {tags.map((tag) => (
+                <option key={tag.id} value={tag.name}>
+                  #{tag.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {loading ? (
+            <div className="py-12 text-center text-deck-muted animate-pulse">Loading vault...</div>
+          ) : filtered.length === 0 ? (
+            <div className="py-12 text-center text-deck-muted">
+              {items.length === 0
+                ? 'No saved words yet. Add one above or import your browser progress.'
+                : 'No words match these filters.'}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filtered.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setSelectedId(item.id)}
+                  className={`w-full text-left bg-deck-surface border rounded-xl p-4 transition-colors ${
+                    selectedId === item.id
+                      ? 'border-deck-muted'
+                      : 'border-deck-border hover:border-[#444]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xl font-jp font-semibold">{item.surface}</span>
+                    <span className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded ${STATUS_BADGES[item.state]}`}>
+                      {STATUS_LABELS[item.state]}
+                    </span>
+                    {item.favorite && <Star size={14} className="text-status-seen fill-current" />}
+                  </div>
+                  {item.notes && (
+                    <p className="text-sm text-deck-muted mt-1 line-clamp-2">{item.notes}</p>
+                  )}
+                  {(item.collections.length > 0 || item.tags.length > 0) && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {item.collections.map((collection) => (
+                        <span
+                          key={`c-${collection.id}`}
+                          className="px-1.5 py-0.5 rounded bg-deck-bg text-[10px] text-deck-muted"
+                        >
+                          {collection.name}
+                        </span>
+                      ))}
+                      {item.tags.map((tag) => (
+                        <span
+                          key={`t-${tag.id}`}
+                          className="px-1.5 py-0.5 rounded bg-deck-bg text-[10px] text-status-seen"
+                        >
+                          #{tag.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <aside className="space-y-4">
+          {selected ? (
+            <VaultEditor
+              key={`${selected.id}-${selected.updated_at}-${selected.collections
+                .map((collection) => collection.id)
+                .join(',')}-${selected.tags.map((tag) => tag.id).join(',')}`}
+              item={selected}
+              collections={collections}
+              onSaved={(updated) => {
+                setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                setSelectedId(updated.id);
+              }}
+              onDeleted={() => {
+                setSelectedId(null);
+                void refresh();
+              }}
+            />
+          ) : (
+            <div className="bg-deck-surface border border-deck-border rounded-xl p-5 text-sm text-deck-muted">
+              Select a word to edit its notes, state, collections, and tags.
+            </div>
+          )}
+
+          <div className="bg-deck-surface border border-deck-border rounded-xl p-5">
+            <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">
+              Collections
+            </h3>
+            <form onSubmit={addCollection} className="flex gap-2 mb-3">
+              <input
+                value={newCollection}
+                onChange={(event) => setNewCollection(event.target.value)}
+                placeholder="New collection"
+                className="flex-1 min-w-0 bg-deck-bg border border-deck-border rounded-lg px-3 py-1.5 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+              />
+              <button
+                type="submit"
+                disabled={busy || !newCollection.trim()}
+                className="px-2.5 py-1.5 rounded-lg bg-deck-border text-sm disabled:opacity-40"
+              >
+                <Plus size={14} />
+              </button>
+            </form>
+            <div className="space-y-1">
+              {collections.length === 0 ? (
+                <p className="text-xs text-deck-muted">No collections yet.</p>
+              ) : (
+                collections.map((collection) => (
+                  <div key={collection.id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate">{collection.name}</span>
+                    <button
+                      onClick={() => void deleteCollection(collection)}
+                      className="text-deck-muted hover:text-red-400"
+                      title="Delete collection"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mt-5 mb-3 border-b border-deck-border pb-1">
+              Tags
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {tags.length === 0 ? (
+                <p className="text-xs text-deck-muted">Add tags from a word editor.</p>
+              ) : (
+                tags.map((tag) => (
+                  <span
+                    key={tag.id}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-deck-bg text-xs text-status-seen"
+                  >
+                    <TagIcon size={11} /> {tag.name}
+                    <button
+                      onClick={() => void deleteTag(tag)}
+                      className="text-deck-muted hover:text-red-400"
+                      title="Delete tag"
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function VaultEditor({ item, collections, onSaved, onDeleted }: {
+  item: VocabItem;
+  collections: VocabCollection[];
+  onSaved: (item: VocabItem) => void;
+  onDeleted: () => void;
+}) {
+  const [state, setState] = useState<WordStatus>(item.state);
+  const [notes, setNotes] = useState(item.notes);
+  const [favorite, setFavorite] = useState(item.favorite);
+  const [collectionIds, setCollectionIds] = useState<number[]>(
+    item.collections.map((collection) => collection.id)
+  );
+  const [tagsText, setTagsText] = useState(item.tags.map((tag) => tag.name).join(', '));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggleCollection = (id: number) => {
+    setCollectionIds((prev) =>
+      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]
+    );
+  };
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await apiRequest<VocabItem>(`/api/vocab/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          state,
+          notes,
+          favorite,
+          collection_ids: collectionIds,
+          tags: tagsText
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        }),
+      });
+      onSaved(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the word.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!confirm(`Delete “${item.surface}” from the vault?`)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequest<void>(`/api/vocab/${item.id}`, { method: 'DELETE' });
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the word.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="bg-deck-surface border border-deck-border rounded-xl p-5 space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-2xl font-jp font-bold">{item.surface}</h3>
+          <p className="text-xs text-deck-muted mt-1">
+            {item.entry_id ? `Dictionary entry #${item.entry_id}` : 'No dictionary link'}
+          </p>
+        </div>
+        <button
+          onClick={() => setFavorite((value) => !value)}
+          className={`p-2 rounded-lg border transition-colors ${
+            favorite
+              ? 'border-status-seen/40 text-status-seen'
+              : 'border-deck-border text-deck-muted hover:text-deck-text'
+          }`}
+          title={favorite ? 'Remove favourite' : 'Mark favourite'}
+        >
+          <Star size={16} className={favorite ? 'fill-current' : ''} />
+        </button>
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-2">
+          State
+        </div>
+        <div className="flex gap-2">
+          <StatusBtn current={state} target="new" label="New" color="bg-status-new" onClick={() => setState('new')} />
+          <StatusBtn current={state} target="seen" label="Seen" color="bg-status-seen" onClick={() => setState('seen')} />
+          <StatusBtn current={state} target="known" label="Known" color="bg-status-known" onClick={() => setState('known')} />
+        </div>
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-2">
+          Notes
+        </div>
+        <textarea
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          rows={4}
+          placeholder="Mnemonic, context, example sentence..."
+          className="w-full resize-y bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted placeholder:text-[#555]"
+        />
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-2">
+          Collections
+        </div>
+        {collections.length === 0 ? (
+          <p className="text-xs text-deck-muted">Create a collection below.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {collections.map((collection) => (
+              <label key={collection.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={collectionIds.includes(collection.id)}
+                  onChange={() => toggleCollection(collection.id)}
+                  className="accent-[#a3a3a3]"
+                />
+                {collection.name}
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <div className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-2">
+          Tags
+        </div>
+        <input
+          value={tagsText}
+          onChange={(event) => setTagsText(event.target.value)}
+          placeholder="food, N5, travel"
+          className="w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted placeholder:text-[#555]"
+        />
+        <p className="text-[11px] text-deck-muted mt-1">Separate tags with commas.</p>
+      </div>
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
+
+      <div className="flex gap-2 pt-1">
+        <button
+          onClick={() => void save()}
+          disabled={saving}
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium disabled:opacity-40"
+        >
+          <Save size={14} /> Save
+        </button>
+        <button
+          onClick={() => void remove()}
+          disabled={saving}
+          className="px-3 py-2 rounded-lg border border-red-500/30 text-red-400 text-sm disabled:opacity-40"
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
     </div>
   );
 }
