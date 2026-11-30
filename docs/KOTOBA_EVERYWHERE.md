@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Planning complete — **awaiting approval**, no implementation started |
-| **Date** | 2026-11-28 |
+| **Status** | Phases 1A–4 implemented, committed, and pushed; see `SESSION_STATE.md` for the live halt point |
+| **Date** | 2026-11-28 (audit); updated 2026-11-30 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | none yet (Phase 1) |
+| **Git** | `master` synced with `origin/master` at `90a6fd7` |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.

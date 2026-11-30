@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Last updated** | 2026-11-30 |
-| **Current phase** | Phase 4 (Vocabulary Vault) — **implemented, uncommitted** |
-| **Next phase** | Phase 5 — not started. |
-| **Halt point** | Phase 4 code, migration, tests, lint, and build are complete. User review/approval needed before commit. Phase 3 is pushed; remote is synced. |
+| **Current phase** | Phase 4 (Vocabulary Vault) — **committed and pushed** (`90a6fd7`) |
+| **Next phase** | Phase 5 — not started; requires explicit approval. |
+| **Halt point** | Phase 4 code, migration, tests, lint, and build are complete and published. `master` is synced with `origin/master`. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,7 +16,7 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 `1fec8f5` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 4 changes are uncommitted.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, and Phase 4 `90a6fd7` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~250 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`.
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
@@ -73,8 +73,8 @@
 
 ## Halt point / pending
 
-- **Phase 4 is implemented but uncommitted.** Do not commit or push without explicit approval.
-- Phase 3 (`1fec8f5`) is pushed; `master` and `origin/master` are synced. No force-push is currently needed.
+- **Phase 4 is committed (`90a6fd7`) and pushed.** Do not start Phase 5 without explicit approval.
+- `master` and `origin/master` are synced. No force-push is currently needed.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
@@ -82,9 +82,9 @@
 
 ## Next action
 
-1. Review Phase 4 changes with the user.
-2. If approved, commit as one Phase 4 commit under `Abhii505`, then ask before pushing.
-3. Phase 5 only after explicit approval.
+1. User review of the Vault UI in the browser.
+2. Phase 5 (Flashcards & SRS) only after explicit approval.
+3. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
 
 ## Commands
 
@@ -124,4 +124,4 @@ npm run build
 | 2026-11-29 | Phase 2 implemented: romaji→hiragana search, 5 new tests (20 total), standalone Dictionary view with detail panel. Committed as `828e531`. |
 | 2026-11-29 | Phase 3 implemented: KANJIDIC2 + KanjiVG ingest, 13,108 kanji / 6,431 SVGs / 505,645 word links, kanji API + UI, 25 tests. Committed as `1fec8f5` and pushed. |
 | 2026-11-29 | All commits re-authored to `Abhii505`; hashes rewritten (`65d314d`, `6ab5b48`, `828e531`, `1fec8f5`). Remote force-pushed and verified. |
-| 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Uncommitted. |
+| 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Committed as `90a6fd7` and pushed. |

@@ -3,7 +3,7 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: Phase 1A + Phase 2 committed. Phase 3 (kanji explorer) implemented, uncommitted.
+> Status: Phases 1A–4 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`).
 
 ## Run locally
 

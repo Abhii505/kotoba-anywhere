@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phase 1A (`6ab5b48`), Phase 2 (`828e531`), and Phase 3 (`1fec8f5`, Kanji Explorer) are committed and pushed. Phase 4 (Vocabulary Vault: DB-backed vocab, collections, tags, notes, favourites, v3 export/import, Vault UI) is implemented but **uncommitted**. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
+- **Status:** Phase 1A (`6ab5b48`), Phase 2 (`828e531`), Phase 3 (`1fec8f5`, Kanji Explorer), and Phase 4 (`90a6fd7`, Vocabulary Vault: DB-backed vocab, collections, tags, notes, favourites, v3 export/import, Vault UI) are committed and pushed. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -22,7 +22,8 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
 - **Phases 1A–4 are approved.** Do not start Phase 5 or later without explicit approval.
-- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phase 1A `6ab5b48`, Phase 2 `828e531`, and Phase 3 `1fec8f5` are committed and pushed. Phase 4 changes are uncommitted. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d` and Phases 1A–4 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`) are committed and pushed. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- **Update durable docs after every commit/push without asking.** Keep `docs/SESSION_STATE.md`, `AGENTS.md`, and status lines in `README.md`/`docs/KOTOBA_EVERYWHERE.md` current, then commit and push the doc update automatically.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
 - **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0. Add attribution ("About / Sources") and keep datasets updated.
@@ -78,4 +79,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Phase 4 is implemented and awaiting user review/approval before commit. Do not push without asking.
+See `docs/SESSION_STATE.md` → **Next action**. Phase 4 is committed and pushed; Phase 5 starts only after explicit approval.
