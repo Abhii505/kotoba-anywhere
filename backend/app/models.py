@@ -283,6 +283,10 @@ class VocabItem(Base):
 
 class Card(Base):
     __tablename__ = "cards"
+    __table_args__ = (
+        Index("uq_cards_vocab_format", "vocab_item_id", "format", unique=True),
+        Index("ix_cards_due_at", "due_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     vocab_item_id: Mapped[int] = mapped_column(

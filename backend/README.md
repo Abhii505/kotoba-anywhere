@@ -61,6 +61,15 @@ Endpoints:
 - `POST /api/vocab/import` (v2/v3)
 - `GET/POST /api/collections` · `PATCH/DELETE /api/collections/{id}`
 - `GET/POST /api/tags` · `PATCH/DELETE /api/tags/{id}`
+- `GET/PUT /api/srs/settings`
+- `GET /api/srs/stats`
+- `GET /api/srs/queue?limit=20`
+- `GET /api/srs/cards?due_only=&suspended=&limit=&offset=`
+- `POST /api/srs/cards`
+- `POST /api/srs/cards/from-vault` (`vocab_item_id`, optional `format`, default `recall`)
+- `GET/PATCH/DELETE /api/srs/cards/{id}`
+- `POST /api/srs/cards/{id}/review` (`rating` 1–4, optional `elapsed_ms`)
+- `GET /api/srs/reviews?limit=`
 
 ## Test
 

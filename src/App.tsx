@@ -1,10 +1,10 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards';
 
 interface DictEntry {
   reading: string;
@@ -89,6 +89,46 @@ interface VocabItem {
   tags: VocabTag[];
   created_at: string;
   updated_at: string;
+}
+
+type CardFormat = 'recall' | 'recognition' | 'production';
+
+interface SrsCard {
+  id: number;
+  vocab_item_id: number;
+  format: CardFormat;
+  ease: number;
+  interval_days: number;
+  reps: number;
+  lapses: number;
+  due_at: string | null;
+  suspended: boolean;
+  surface: string;
+  reading: string | null;
+  meanings: string[];
+  vocab_state: WordStatus;
+  notes: string;
+  favorite: boolean;
+}
+
+interface SrsReview {
+  id: number;
+  card_id: number;
+  rating: number;
+  reviewed_at: string;
+  elapsed_ms: number | null;
+  prev_interval: number | null;
+  next_interval: number | null;
+  card: SrsCard;
+}
+
+interface SrsStats {
+  total_cards: number;
+  due_count: number;
+  reviewed_today: number;
+  daily_target: number;
+  accuracy_today: number;
+  suspended: number;
 }
 
 type Token = { segment: string; isWordLike: boolean };
@@ -261,6 +301,7 @@ export default function App() {
             <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
             <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
             <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
+            <SidebarBtn icon={<Layers size={18} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -304,6 +345,8 @@ export default function App() {
           <KanjiView />
         ) : viewMode === 'vault' ? (
           <VaultView />
+        ) : viewMode === 'flashcards' ? (
+          <FlashcardsView />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -1566,6 +1609,354 @@ function VaultView() {
   );
 }
 
+const RATING_OPTIONS: Array<{
+  rating: number;
+  label: string;
+  hint: string;
+  className: string;
+}> = [
+  { rating: 1, label: 'Again', hint: '10 min', className: 'border-red-500/40 text-red-300 hover:bg-red-500/10' },
+  { rating: 2, label: 'Hard', hint: 'shorter', className: 'border-orange-500/40 text-orange-300 hover:bg-orange-500/10' },
+  { rating: 3, label: 'Good', hint: 'on time', className: 'border-status-seen/40 text-status-seen hover:bg-status-seen/10' },
+  { rating: 4, label: 'Easy', hint: 'longer', className: 'border-status-known/40 text-status-known hover:bg-status-known/10' },
+];
+
+const FORMAT_LABELS: Record<CardFormat, string> = {
+  recall: 'Recall',
+  recognition: 'Recognition',
+  production: 'Production',
+};
+
+function elapsedSince(start: number | null): number | null {
+  return start === null ? null : Date.now() - start;
+}
+
+function FlashcardsView() {
+  const [queue, setQueue] = useState<SrsCard[]>([]);
+  const [stats, setStats] = useState<SrsStats | null>(null);
+  const [history, setHistory] = useState<SrsReview[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [revealStartedAt, setRevealStartedAt] = useState<number | null>(null);
+  const [targetInput, setTargetInput] = useState('20');
+  const [sessionReviewed, setSessionReviewed] = useState(0);
+
+  const reload = useCallback(async () => {
+    try {
+      const [nextQueue, nextStats, nextHistory] = await Promise.all([
+        apiRequest<SrsCard[]>('/api/srs/queue?limit=50'),
+        apiRequest<SrsStats>('/api/srs/stats'),
+        apiRequest<SrsReview[]>('/api/srs/reviews?limit=8'),
+      ]);
+      setQueue(nextQueue);
+      setStats(nextStats);
+      setHistory(nextHistory);
+      setTargetInput(String(nextStats.daily_target));
+      setRevealed(false);
+      setRevealStartedAt(null);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load flashcards.');
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiRequest<SrsCard[]>('/api/srs/queue?limit=50'),
+      apiRequest<SrsStats>('/api/srs/stats'),
+      apiRequest<SrsReview[]>('/api/srs/reviews?limit=8'),
+    ])
+      .then(([nextQueue, nextStats, nextHistory]) => {
+        if (cancelled) return;
+        setQueue(nextQueue);
+        setStats(nextStats);
+        setHistory(nextHistory);
+        setTargetInput(String(nextStats.daily_target));
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load flashcards.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const current = queue[0] ?? null;
+
+  const generateCards = async () => {
+    setReviewing(true);
+    setError(null);
+    try {
+      await apiRequest('/api/srs/cards/from-vault', { method: 'POST' });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create cards.');
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const submitRating = async (rating: number) => {
+    if (!current) return;
+    setReviewing(true);
+    setError(null);
+    try {
+      await apiRequest<SrsReview>(`/api/srs/cards/${current.id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({
+          rating,
+          elapsed_ms: elapsedSince(revealStartedAt),
+        }),
+      });
+      setSessionReviewed((value) => value + 1);
+      setRevealed(false);
+      setRevealStartedAt(null);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the review.');
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const saveTarget = async () => {
+    const value = Number(targetInput);
+    if (!Number.isFinite(value)) return;
+    setReviewing(true);
+    setError(null);
+    try {
+      await apiRequest('/api/srs/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ daily_target: Math.max(1, Math.round(value)) }),
+      });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the daily target.');
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const prompt = current
+    ? current.format === 'recall'
+      ? current.surface
+      : current.meanings.join('; ') || current.notes || current.surface
+    : '';
+
+  return (
+    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold mb-1">Flashcards</h2>
+          <p className="text-deck-muted text-sm">
+            SM-2 spaced repetition. Reveal the answer, then rate your recall.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void generateCards()}
+            disabled={reviewing}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors disabled:opacity-40"
+          >
+            <Plus size={14} /> Cards from Vault
+          </button>
+          <button
+            onClick={() => void reload()}
+            disabled={reviewing}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors disabled:opacity-40"
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <StatCard title="Due Now" value={stats?.due_count ?? 0} color="text-status-seen" />
+        <StatCard title="Today" value={`${stats?.reviewed_today ?? 0}/${stats?.daily_target ?? 20}`} />
+        <StatCard title="Accuracy" value={`${stats?.accuracy_today ?? 0}%`} color="text-status-known" />
+        <StatCard title="Session" value={sessionReviewed} />
+      </div>
+
+      {stats && (
+        <div className="bg-deck-surface border border-deck-border rounded-xl p-4 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <span className="text-xs font-semibold text-deck-muted uppercase tracking-widest">
+              Daily target
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={targetInput}
+                onChange={(event) => setTargetInput(event.target.value)}
+                className="w-20 bg-deck-bg border border-deck-border rounded-lg px-2 py-1 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+              />
+              <button
+                onClick={() => void saveTarget()}
+                disabled={reviewing}
+                className="px-2.5 py-1.5 rounded-lg bg-deck-border text-sm disabled:opacity-40"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+          <div className="w-full h-2 bg-deck-border rounded-full overflow-hidden">
+            <div
+              className="h-full bg-status-known transition-all"
+              style={{
+                width: `${Math.min(
+                  100,
+                  ((stats.reviewed_today ?? 0) / Math.max(1, stats.daily_target)) * 100
+                )}%`,
+              }}
+            />
+          </div>
+          <p className="text-xs text-deck-muted mt-2">
+            {stats.total_cards} cards · {stats.suspended} suspended · {stats.due_count} waiting
+          </p>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="py-16 text-center text-deck-muted animate-pulse">Loading queue...</div>
+      ) : current ? (
+        <div className="bg-deck-surface border border-deck-border rounded-2xl p-6 md:p-10 min-h-[360px] flex flex-col">
+          <div className="flex items-center justify-between gap-2 mb-6">
+            <span className="text-[10px] uppercase tracking-widest px-2 py-1 rounded bg-deck-bg text-deck-muted">
+              {FORMAT_LABELS[current.format]}
+            </span>
+            <div className="flex items-center gap-2 text-xs text-deck-muted">
+              {current.favorite && <Star size={13} className="text-status-seen fill-current" />}
+              <span>{current.reps} reps</span>
+              <span>·</span>
+              <span>{current.interval_days === 0 ? 'new' : `${current.interval_days}d`}</span>
+            </div>
+          </div>
+
+          <div className="flex-1 flex flex-col items-center justify-center text-center">
+            {current.format === 'recall' ? (
+              <p className="text-5xl md:text-6xl font-jp font-semibold leading-tight">
+                {current.surface}
+              </p>
+            ) : (
+              <p className="text-2xl md:text-3xl leading-relaxed max-w-2xl">{prompt}</p>
+            )}
+
+            {revealed && (
+              <div className="mt-8 space-y-2">
+                {current.format !== 'recall' && (
+                  <p className="text-4xl font-jp font-semibold">{current.surface}</p>
+                )}
+                {current.reading && (
+                  <p className="text-lg text-deck-muted font-jp">{current.reading}</p>
+                )}
+                {current.meanings.length > 0 && (
+                  <p className="text-deck-text">{current.meanings.join('; ')}</p>
+                )}
+                {current.notes && (
+                  <p className="text-sm text-deck-muted italic max-w-xl">{current.notes}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {!revealed ? (
+            <div className="mt-8 flex justify-center">
+              <button
+                onClick={() => {
+                  setRevealed(true);
+                  setRevealStartedAt(Date.now());
+                }}
+                className="flex items-center gap-2 px-6 py-3 rounded-lg bg-deck-border hover:bg-[#333] transition-colors font-medium"
+              >
+                <Eye size={18} /> Reveal Answer
+              </button>
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-2">
+              {RATING_OPTIONS.map((option) => (
+                <button
+                  key={option.rating}
+                  onClick={() => void submitRating(option.rating)}
+                  disabled={reviewing}
+                  className={`px-3 py-2.5 rounded-lg border text-sm transition-colors disabled:opacity-40 ${option.className}`}
+                >
+                  <span className="block font-medium">{option.label}</span>
+                  <span className="block text-[10px] opacity-70">{option.hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="bg-deck-surface border border-deck-border rounded-2xl p-10 text-center">
+          <Target size={28} className="mx-auto mb-3 text-deck-muted" />
+          <h3 className="text-lg font-semibold mb-1">
+            {stats?.total_cards ? 'All caught up' : 'No cards yet'}
+          </h3>
+          <p className="text-deck-muted text-sm mb-5">
+            {stats?.total_cards
+              ? 'Nothing is due right now. Come back later or add more words.'
+              : 'Generate recall cards from the words already saved in your Vault.'}
+          </p>
+          <button
+            onClick={() => void generateCards()}
+            disabled={reviewing}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium disabled:opacity-40"
+          >
+            <Layers size={15} /> Create cards from Vault
+          </button>
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <section className="mt-6">
+          <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-2">
+            Recent reviews
+          </h3>
+          <div className="bg-deck-surface border border-deck-border rounded-xl divide-y divide-deck-border">
+            {history.map((review) => (
+              <div key={review.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-jp font-semibold truncate">{review.card.surface}</span>
+                  <span className="text-xs text-deck-muted truncate">
+                    {review.card.meanings.slice(0, 2).join('; ')}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 text-xs text-deck-muted">
+                  <span className={review.rating >= 3 ? 'text-status-known' : 'text-red-400'}>
+                    {RATING_OPTIONS.find((option) => option.rating === review.rating)?.label ?? review.rating}
+                  </span>
+                  <span>{new Date(review.reviewed_at).toLocaleDateString()}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <p className="text-[11px] text-deck-muted mt-8 border-t border-deck-border pt-4 flex items-center gap-2">
+        <Check size={12} /> Scheduling is deterministic SM-2: again 10 min, then 1, 6, and ease-grown intervals.
+        <RotateCcw size={12} /> Cards are created per word from the Vault.
+      </p>
+    </div>
+  );
+}
+
 function VaultEditor({ item, collections, onSaved, onDeleted }: {
   item: VocabItem;
   collections: VocabCollection[];
@@ -1581,6 +1972,25 @@ function VaultEditor({ item, collections, onSaved, onDeleted }: {
   const [tagsText, setTagsText] = useState(item.tags.map((tag) => tag.name).join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cardMessage, setCardMessage] = useState<string | null>(null);
+  const [cardFormat, setCardFormat] = useState<CardFormat>('recall');
+
+  const addCard = async () => {
+    setSaving(true);
+    setError(null);
+    setCardMessage(null);
+    try {
+      await apiRequest<SrsCard>('/api/srs/cards', {
+        method: 'POST',
+        body: JSON.stringify({ vocab_item_id: item.id, format: cardFormat }),
+      });
+      setCardMessage('Recall card ready.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the flashcard.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggleCollection = (id: number) => {
     setCollectionIds((prev) =>
@@ -1707,6 +2117,26 @@ function VaultEditor({ item, collections, onSaved, onDeleted }: {
           className="w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted placeholder:text-[#555]"
         />
         <p className="text-[11px] text-deck-muted mt-1">Separate tags with commas.</p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={cardFormat}
+          onChange={(event) => setCardFormat(event.target.value as CardFormat)}
+          className="bg-deck-bg border border-deck-border rounded-lg px-2 py-2 text-sm text-deck-text focus:outline-none focus:border-deck-muted"
+        >
+          <option value="recall">Recall</option>
+          <option value="recognition">Recognition</option>
+          <option value="production">Production</option>
+        </select>
+        <button
+          onClick={() => void addCard()}
+          disabled={saving}
+          className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors disabled:opacity-40"
+        >
+          <Layers size={14} /> Add to flashcards
+        </button>
+        {cardMessage && <span className="text-xs text-status-known">{cardMessage}</span>}
       </div>
 
       {error && <p className="text-xs text-red-400">{error}</p>}

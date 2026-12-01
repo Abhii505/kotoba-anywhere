@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -188,3 +188,69 @@ class VocabImportResponse(BaseModel):
     skipped: int = 0
     collections: int
     tags: int
+
+
+class CardCreateRequest(BaseModel):
+    vocab_item_id: int
+    format: Literal["recall", "recognition", "production"] = "recall"
+
+
+class CardUpdateRequest(BaseModel):
+    suspended: bool
+
+
+class CardOut(BaseModel):
+    id: int
+    vocab_item_id: int
+    format: str
+    ease: float
+    interval_days: int
+    reps: int
+    lapses: int
+    due_at: datetime | None = None
+    suspended: bool
+    surface: str
+    reading: str | None = None
+    meanings: list[str] = Field(default_factory=list)
+    vocab_state: str
+    notes: str
+    favorite: bool
+
+
+class ReviewRequest(BaseModel):
+    rating: int = Field(ge=1, le=4)
+    elapsed_ms: int | None = Field(default=None, ge=0)
+
+
+class ReviewOut(BaseModel):
+    id: int
+    card_id: int
+    rating: int
+    reviewed_at: datetime
+    elapsed_ms: int | None = None
+    prev_interval: int | None = None
+    next_interval: int | None = None
+    card: CardOut
+
+
+class SrsStats(BaseModel):
+    total_cards: int
+    due_count: int
+    reviewed_today: int
+    daily_target: int
+    accuracy_today: int
+    suspended: int
+
+
+class SrsSettings(BaseModel):
+    daily_target: int
+
+
+class SrsSettingsUpdate(BaseModel):
+    daily_target: int = Field(ge=1, le=500)
+
+
+class SrsBulkResponse(BaseModel):
+    created: int
+    existing: int
+    total: int
