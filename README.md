@@ -3,7 +3,7 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`).
+> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`). N5 Practice Tests (126 JTest4You tests) are committed as `f386e0f`.
 
 ## Run locally
 
@@ -23,6 +23,9 @@ uv pip install --python '.venv\Scripts\python.exe' -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjidic
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjivg
 .\.venv\Scripts\python.exe -m app.cli link-kanji-words
+
+# Optional: import 126 JLPT N5 practice tests (requires internet)
+.\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
 Set-Location ..
 
 # Terminal 1: API

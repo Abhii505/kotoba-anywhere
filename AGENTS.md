@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
+- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`, docs `3354c58`/`5925393`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. The N5 Practice Tests side track (JTest4You importer, `/api/practice/*`, N5 Tests UI, 126 imported tests) is committed as `f386e0f` and pushed. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -61,7 +61,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
 npm run dev                 # frontend on localhost:5173
 npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
-npm run backend:test        # pytest (36 tests)
+npm run backend:test        # pytest (42 tests)
 npm run lint
 npm run build
 
@@ -72,6 +72,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjidic --replace
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjivg --replace
 .\.venv\Scripts\python.exe -m app.cli link-kanji-words
+.\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
 
 # rae preflight (no browser, no cost)
 reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
@@ -79,4 +80,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Phase 5 is committed and pushed; Phase 6 starts only after explicit approval.
+See `docs/SESSION_STATE.md` → **Next action**. Phase 5 and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. Phase 6 starts only after explicit approval.

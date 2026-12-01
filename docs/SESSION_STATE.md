@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Last updated** | 2026-12-01 |
-| **Current phase** | Phase 5 (Flashcards & SRS) — **committed and pushed** (`d531a53`) |
+| **Current phase** | Phase 5 (Flashcards & SRS) — **committed and pushed** (`d531a53`). N5 Practice Tests side track committed (`f386e0f`). |
 | **Next phase** | Phase 6 — not started; requires explicit approval. |
-| **Halt point** | Phase 5 code, migration, tests, lint, and build are complete and published. |
+| **Halt point** | N5 practice importer/API/UI, migration `0004_practice_tests`, tests, lint, and build are complete and committed (`f386e0f`). |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,12 +16,12 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~250 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`.
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
-- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Vocabulary Vault**, and **Flashcards** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
-- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (36 tests) all pass. Migrations `0002_vocab_vault` and `0003_srs_cards` are applied to the real DB.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Vocabulary Vault**, **Flashcards**, and **N5 Tests** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
+- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (42 tests) all pass. Migrations `0002_vocab_vault`, `0003_srs_cards`, and `0004_practice_tests` are applied to the real DB. The real DB contains 126 imported N5 practice tests and 0 practice attempts.
 
 ## What was done (Phase 1A)
 
@@ -67,6 +67,15 @@
 4. **Frontend** — new **Flashcards** sidebar view with queue, stats, daily-target editing, reveal/rating flow, recent review history, and **Cards from Vault** generation. The Vault editor can add a `recall`, `recognition`, or `production` card for the selected word.
 5. **Tests** — `tests/test_srs_schedule.py` covers deterministic scheduling vectors; `tests/test_srs_api.py` covers card creation, from-vault generation, queue, review, stats, settings, history, validation, and deletion. Suite: **36 passed**.
 
+## What was done (N5 Practice Tests side track)
+
+1. **Source** — JTest4You WordPress REST API: N5 grammar (26), vocabulary (24), kanji (19), listening (43), reading (14) = **126 posts**. The user confirmed permission to import; the UI links every test back to its original page.
+2. **Importer** — `backend/app/services/ingest_jtest4you.py` fetches the N5 categories with the stdlib HTTP client (the site returns 403 to some HTTP clients), parses question blocks, radio options, answer keys, explanations, audio/image URLs, reading fallbacks, and new-word lists. Media stays remote and is not copied into the repo. CLI: `python -m app.cli import-jtest4you-n5` (optional `--limit`).
+3. **Schema/migration** — `PracticeTest` and `PracticeAttempt`; migration `0004_practice_tests` creates `practice_tests` and `practice_attempts`. Tests are upserted by `(source, source_id)`.
+4. **API** — `GET /api/practice/tests` (summary, attempts, best score), `GET /api/practice/tests/{id}` (blocks with answers/explanations stripped), `POST /api/practice/tests/{id}/submit` (scores answers, records an attempt, returns per-question feedback and best score).
+5. **Frontend** — new **N5 Tests** sidebar view: category filters, test list, best/attempt stats, text/audio/image/question blocks, answer selection, submit/results, correct-answer feedback, new words, retry, and original-source links.
+6. **Tests** — `tests/test_practice_import.py` covers radio, reading fallback, and listening media parsing; `tests/test_practice_api.py` covers list/detail answer hiding, scoring, attempt persistence, and 404s. Suite: **42 passed**.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
@@ -74,24 +83,28 @@
 - Romaji lookup: `taberu` → 食べる; `neko` → 猫; `sushi` → 寿司; `kanpai` → 乾杯; `gakkou` → 学校; `toukyou` → 東京.
 - Kanji lookup: `猫` → 11 strokes, radical ⺨, components ⺨/犬/苗/艹/艸/田, 6 linked words; `日` → radical 日; `食` → radical 食; `𠮟` (astral plane) → radical 口, 3 linked words.
 - Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index; romaji 12–46 ms; kanji detail/words ~10–30 ms.
-- `npm run backend:test` → 36 passed.
+- `npm run backend:test` → 42 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
-- Alembic: `0003_srs_cards (head)`; `vocab_collections` and the SRS indexes exist in the real DB.
+- Alembic: `0004_practice_tests (head)`; `vocab_collections`, the SRS indexes, `practice_tests`, and `practice_attempts` exist in the real DB.
 - SRS smoke (real DB): `cards=0 due=0 target=20 queue=0`.
+- N5 import smoke: 126 tests imported, 0 skipped, 0 errors; 988 question blocks, 220 audio, 266 images; category counts 26/24/19/43/14; 0 malformed question blocks. Reading and early listening sets have 5–10 questions each.
+- Practice API smoke: list returns 126 tests with correct category counts; detail returns blocks without answers; submit/attempt flow covered by tests.
 - Vite proxy verified: `/api/health`, dictionary search, `/api/kanji/猫`, and `/api/kanji/猫/svg` all work through `http://localhost:5173`.
 
 ## Halt point / pending
 
 - **Phase 5 is committed (`d531a53`) and pushed.** Do not start Phase 6 without explicit approval.
-- `master` and `origin/master` are synced. No force-push is needed.
+- **N5 Practice Tests are committed (`f386e0f`) and pushed.** Migration `0004_practice_tests` is applied and the real DB has 126 imported tests.
+- `master` was synced at `5925393` before the N5 side track and now includes `f386e0f`. No force-push is needed.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
-- Manual browser check of the Vault and Flashcards views (add card, reveal, rate, target, history) is still worthwhile.
+- Manual browser check of the Vault, Flashcards, and N5 Tests views is still worthwhile.
+- N5 imported media uses remote JTest4You URLs; if the site blocks requests, audio/image blocks may not render offline.
 
 ## Next action
 
-1. User review of the Phase 5 Flashcards UI in the browser.
+1. User review of the N5 Tests view in the browser.
 2. Phase 6 (Sentence Laboratory) only after explicit approval.
 3. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
 
@@ -109,6 +122,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjidic --replace
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjivg --replace
 .\.venv\Scripts\python.exe -m app.cli link-kanji-words
+.\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
 
 # Frontend (from repo root)
 npm run dev
@@ -135,3 +149,4 @@ npm run build
 | 2026-11-29 | All commits re-authored to `Abhii505`; hashes rewritten (`65d314d`, `6ab5b48`, `828e531`, `1fec8f5`). Remote force-pushed and verified. |
 | 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Committed as `90a6fd7` and pushed. |
 | 2026-12-01 | Phase 5 implemented: deterministic SM-2 scheduler, SRS schema/indexes + migration `0003_srs_cards`, full `/api/srs/*` API, Flashcards UI, Vault add-card actions, 36 tests. Committed as `d531a53` and pushed. |
+| 2026-12-01 | N5 Practice Tests side track: JTest4You importer, `PracticeTest`/`PracticeAttempt` + migration `0004_practice_tests`, practice API, N5 Tests UI, 6 new tests (42 total). 126 tests imported into the real DB. Committed as `f386e0f` and pushed. |
