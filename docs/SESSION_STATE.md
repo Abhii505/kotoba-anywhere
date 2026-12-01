@@ -83,7 +83,7 @@
 ## Halt point / pending
 
 - **Phase 5 is committed (`d531a53`) and pushed.** Do not start Phase 6 without explicit approval.
-- `master` and `origin/master` will be synced after this doc update is pushed. No force-push is needed.
+- `master` and `origin/master` are synced. No force-push is needed.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
