@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-11-30 |
-| **Current phase** | Phase 4 (Vocabulary Vault) — **committed and pushed** (`90a6fd7`) |
-| **Next phase** | Phase 5 — not started; requires explicit approval. |
-| **Halt point** | Phase 4 code, migration, tests, lint, and build are complete and published. `master` is synced with `origin/master`. |
+| **Last updated** | 2026-12-01 |
+| **Current phase** | Phase 5 (Flashcards & SRS) — **committed and pushed** (`d531a53`) |
+| **Next phase** | Phase 6 — not started; requires explicit approval. |
+| **Halt point** | Phase 5 code, migration, tests, lint, and build are complete and published. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,12 +16,12 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, and Phase 4 `90a6fd7` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~250 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`.
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
-- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, and **Vocabulary Vault** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
-- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (29 tests) all pass. Migration `0002_vocab_vault` is applied to the real DB.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Vocabulary Vault**, and **Flashcards** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
+- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (36 tests) all pass. Migrations `0002_vocab_vault` and `0003_srs_cards` are applied to the real DB.
 
 ## What was done (Phase 1A)
 
@@ -59,6 +59,14 @@
 5. **Frontend** — new **Vocabulary Vault** sidebar view: add/search/filter words, state/favourite editing, notes, collection checkboxes, comma-separated tags, collection/tag management, v3 export/import, and an explicit **Browser progress** import button. Phrase status buttons now upsert to the DB; API statuses hydrate `localStorage` on load.
 6. **Tests** — new `tests/test_vocab_vault.py` covers upsert preservation, collections/tags/filters, v3 round-trip, validation, delete, and reset. Suite: **29 passed**.
 
+## What was done (Phase 5 — Flashcards & SRS)
+
+1. **Scheduler** — `backend/app/services/srs.py` implements deterministic SM-2: ratings `1/2/3/4` map to quality `1/3/4/5`; failed reviews (`q<3`) reset reps, increment lapses, and reschedule +10 minutes; successful intervals are `1 day`, `6 days`, then `round(interval × previous_ease)`; ease is adjusted per quality and floored at `1.3`.
+2. **Schema/migration** — `Card` gained a unique `(vocab_item_id, format)` index and `ix_cards_due_at`; migration `0003_srs_cards` is applied to the real DB. Legacy `due_at IS NULL` cards are treated as due.
+3. **SRS API** — `GET/PUT /api/srs/settings`, `GET /api/srs/stats`, `GET /api/srs/queue`, `GET /api/srs/cards`, `POST /api/srs/cards`, `POST /api/srs/cards/from-vault`, `GET /api/srs/cards/{id}`, `PATCH /api/srs/cards/{id}`, `DELETE /api/srs/cards/{id}`, `POST /api/srs/cards/{id}/review`, `GET /api/srs/reviews`.
+4. **Frontend** — new **Flashcards** sidebar view with queue, stats, daily-target editing, reveal/rating flow, recent review history, and **Cards from Vault** generation. The Vault editor can add a `recall`, `recognition`, or `production` card for the selected word.
+5. **Tests** — `tests/test_srs_schedule.py` covers deterministic scheduling vectors; `tests/test_srs_api.py` covers card creation, from-vault generation, queue, review, stats, settings, history, validation, and deletion. Suite: **36 passed**.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
@@ -66,24 +74,25 @@
 - Romaji lookup: `taberu` → 食べる; `neko` → 猫; `sushi` → 寿司; `kanpai` → 乾杯; `gakkou` → 学校; `toukyou` → 東京.
 - Kanji lookup: `猫` → 11 strokes, radical ⺨, components ⺨/犬/苗/艹/艸/田, 6 linked words; `日` → radical 日; `食` → radical 食; `𠮟` (astral plane) → radical 口, 3 linked words.
 - Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index; romaji 12–46 ms; kanji detail/words ~10–30 ms.
-- `npm run backend:test` → 29 passed.
+- `npm run backend:test` → 36 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
-- Alembic: `0002_vocab_vault (head)`; `vocab_collections` exists in the real DB.
+- Alembic: `0003_srs_cards (head)`; `vocab_collections` and the SRS indexes exist in the real DB.
+- SRS smoke (real DB): `cards=0 due=0 target=20 queue=0`.
 - Vite proxy verified: `/api/health`, dictionary search, `/api/kanji/猫`, and `/api/kanji/猫/svg` all work through `http://localhost:5173`.
 
 ## Halt point / pending
 
-- **Phase 4 is committed (`90a6fd7`) and pushed.** Do not start Phase 5 without explicit approval.
-- `master` and `origin/master` are synced. No force-push is currently needed.
+- **Phase 5 is committed (`d531a53`) and pushed.** Do not start Phase 6 without explicit approval.
+- `master` and `origin/master` will be synced after this doc update is pushed. No force-push is needed.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
-- Manual browser check of the new Vault (add/edit/filter/export/import) is still worthwhile.
+- Manual browser check of the Vault and Flashcards views (add card, reveal, rate, target, history) is still worthwhile.
 
 ## Next action
 
-1. User review of the Vault UI in the browser.
-2. Phase 5 (Flashcards & SRS) only after explicit approval.
+1. User review of the Phase 5 Flashcards UI in the browser.
+2. Phase 6 (Sentence Laboratory) only after explicit approval.
 3. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
 
 ## Commands
@@ -125,3 +134,4 @@ npm run build
 | 2026-11-29 | Phase 3 implemented: KANJIDIC2 + KanjiVG ingest, 13,108 kanji / 6,431 SVGs / 505,645 word links, kanji API + UI, 25 tests. Committed as `1fec8f5` and pushed. |
 | 2026-11-29 | All commits re-authored to `Abhii505`; hashes rewritten (`65d314d`, `6ab5b48`, `828e531`, `1fec8f5`). Remote force-pushed and verified. |
 | 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Committed as `90a6fd7` and pushed. |
+| 2026-12-01 | Phase 5 implemented: deterministic SM-2 scheduler, SRS schema/indexes + migration `0003_srs_cards`, full `/api/srs/*` API, Flashcards UI, Vault add-card actions, 36 tests. Committed as `d531a53` and pushed. |

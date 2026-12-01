@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–4 implemented, committed, and pushed; see `SESSION_STATE.md` for the live halt point |
-| **Date** | 2026-11-28 (audit); updated 2026-11-30 |
+| **Status** | Phases 1A–5 implemented, committed, and pushed; see `SESSION_STATE.md` for the live halt point |
+| **Date** | 2026-11-28 (audit); updated 2026-12-01 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
 | **Git** | `master` synced with `origin/master` at `90a6fd7` |
@@ -386,7 +386,7 @@ Add `npm run test`, `npm run typecheck`, `pytest`, and a lint gate; enable `stri
 
 **Phase 4 — Vocabulary Vault**: DB-backed vocab, collections, tags, notes, favourites, import/export. Reuse: status colours, sidebar. Acceptance: full CRUD, no data loss, versioned export. Complexity: Medium.
 
-**Phase 5 — Flashcards & SRS**: SM-2, card formats, 4 ratings, history, daily target. Reuse: reveal UI. Acceptance: deterministic scheduling tests; due queue correct. Complexity: High.
+**Phase 5 — Flashcards & SRS**: SM-2, card formats, 4 ratings, history, daily target. Reuse: reveal UI. Acceptance: deterministic scheduling tests; due queue correct. Complexity: High. **Done** (`d531a53`).
 
 **Phase 6 — Sentence Laboratory**: ingest Tatoeba; tokenize; furigana; word links; extract vocab. Reuse: token UI. Acceptance: sentence breakdown with dictionary links. Complexity: High.
 
