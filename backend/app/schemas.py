@@ -254,3 +254,65 @@ class SrsBulkResponse(BaseModel):
     created: int
     existing: int
     total: int
+
+
+class PracticeOptionOut(BaseModel):
+    value: int
+    text: str
+
+
+class PracticeBlockOut(BaseModel):
+    type: Literal["text", "audio", "image", "question"]
+    text: str | None = None
+    src: str | None = None
+    alt: str | None = None
+    number: int | None = None
+    prompt: str | None = None
+    options: list[PracticeOptionOut] = Field(default_factory=list)
+
+
+class PracticeTestSummary(BaseModel):
+    id: int
+    category: str
+    title: str
+    slug: str
+    url: str
+    sequence: int
+    question_count: int
+    attempt_count: int = 0
+    best_score: int | None = None
+
+
+class PracticeTestOut(BaseModel):
+    id: int
+    source: str
+    category: str
+    level: str
+    title: str
+    slug: str
+    url: str
+    question_count: int
+    blocks: list[PracticeBlockOut] = Field(default_factory=list)
+    new_words: list[str] = Field(default_factory=list)
+    attempt_count: int = 0
+    best_score: int | None = None
+
+
+class PracticeSubmitRequest(BaseModel):
+    answers: dict[str, int] = Field(default_factory=dict)
+
+
+class PracticeQuestionResult(BaseModel):
+    number: int
+    selected: int | None = None
+    correct: int
+    is_correct: bool
+    explanation: str | None = None
+
+
+class PracticeSubmitOut(BaseModel):
+    test_id: int
+    score: int
+    total: int
+    best_score: int
+    results: list[PracticeQuestionResult] = Field(default_factory=list)

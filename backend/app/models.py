@@ -324,6 +324,51 @@ class Review(Base):
     card: Mapped[Card] = relationship(back_populates="reviews")
 
 
+class PracticeTest(Base):
+    __tablename__ = "practice_tests"
+    __table_args__ = (
+        UniqueConstraint("source", "source_id", name="uq_practice_tests_source_source_id"),
+        Index("ix_practice_tests_level_category", "level", "category"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="jtest4you")
+    source_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    level: Mapped[str] = mapped_column(String(8), nullable=False, default="N5")
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    slug: Mapped[str] = mapped_column(String(256), nullable=False)
+    url: Mapped[str] = mapped_column(String(512), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    question_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    blocks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    new_words: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    imported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    attempts: Mapped[list[PracticeAttempt]] = relationship(
+        back_populates="test", cascade="all, delete-orphan"
+    )
+
+
+class PracticeAttempt(Base):
+    __tablename__ = "practice_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    test_id: Mapped[int] = mapped_column(
+        ForeignKey("practice_tests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    answers: Mapped[dict[str, int]] = mapped_column(JSON, nullable=False, default=dict)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    test: Mapped[PracticeTest] = relationship(back_populates="attempts")
+
+
 class ProviderCache(Base):
     __tablename__ = "provider_cache"
     __table_args__ = (

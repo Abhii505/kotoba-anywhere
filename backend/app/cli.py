@@ -7,8 +7,9 @@ import os
 import sqlite3
 from pathlib import Path
 
-from .db import default_db_path, get_database_url
+from .db import create_db_engine, default_db_path, get_database_url
 from .services.ingest_jmdict import ingest_jmdict
+from .services.ingest_jtest4you import import_n5
 from .services.ingest_kanji import ingest_kanjidic, ingest_kanjivg, link_kanji_words
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +66,8 @@ def cmd_stats(args: argparse.Namespace) -> None:
             "sentences",
             "vocab_items",
             "cards",
+            "practice_tests",
+            "practice_attempts",
         ):
             try:
                 count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -102,6 +105,24 @@ def cmd_link_kanji_words(args: argparse.Namespace) -> None:
     result = link_kanji_words(db_path=_db_path(args.db))
     for key, value in result.items():
         print(f"{key}: {value}")
+
+
+def cmd_import_jtest4you(args: argparse.Namespace) -> None:
+    from sqlalchemy.orm import sessionmaker
+
+    path = _db_path(args.db)
+    engine = create_db_engine("sqlite:///" + path.as_posix())
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        with factory() as session:
+            result = import_n5(session, limit=args.limit)
+    finally:
+        engine.dispose()
+
+    for key in ("fetched", "created", "updated", "skipped"):
+        print(f"{key}: {result[key]}")
+    for error in result["errors"]:
+        print(f"skipped: {error}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -144,6 +165,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     link.add_argument("--db", default=None)
     link.set_defaults(func=cmd_link_kanji_words)
+
+    practice = sub.add_parser(
+        "import-jtest4you-n5", help="Import JLPT N5 tests from JTest4You"
+    )
+    practice.add_argument("--db", default=None)
+    practice.add_argument("--limit", type=int, default=None)
+    practice.set_defaults(func=cmd_import_jtest4you)
 
     return parser
 

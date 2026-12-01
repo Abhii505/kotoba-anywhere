@@ -1,10 +1,10 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw, ClipboardList, ExternalLink } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice';
 
 interface DictEntry {
   reading: string;
@@ -129,6 +129,58 @@ interface SrsStats {
   daily_target: number;
   accuracy_today: number;
   suspended: number;
+}
+
+type PracticeCategory = 'grammar' | 'vocabulary' | 'kanji' | 'reading' | 'listening';
+
+interface PracticeOption {
+  value: number;
+  text: string;
+}
+
+interface PracticeBlock {
+  type: 'text' | 'audio' | 'image' | 'question';
+  text?: string | null;
+  src?: string | null;
+  alt?: string | null;
+  number?: number | null;
+  prompt?: string | null;
+  options?: PracticeOption[];
+}
+
+interface PracticeTestSummary {
+  id: number;
+  category: PracticeCategory;
+  title: string;
+  slug: string;
+  url: string;
+  sequence: number;
+  question_count: number;
+  attempt_count: number;
+  best_score: number | null;
+}
+
+interface PracticeTest extends PracticeTestSummary {
+  source: string;
+  level: string;
+  blocks: PracticeBlock[];
+  new_words: string[];
+}
+
+interface PracticeQuestionResult {
+  number: number;
+  selected: number | null;
+  correct: number;
+  is_correct: boolean;
+  explanation: string | null;
+}
+
+interface PracticeSubmitResult {
+  test_id: number;
+  score: number;
+  total: number;
+  best_score: number;
+  results: PracticeQuestionResult[];
 }
 
 type Token = { segment: string; isWordLike: boolean };
@@ -302,6 +354,7 @@ export default function App() {
             <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
             <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
             <SidebarBtn icon={<Layers size={18} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
+            <SidebarBtn icon={<ClipboardList size={18} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => setViewMode('practice')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -347,6 +400,8 @@ export default function App() {
           <VaultView />
         ) : viewMode === 'flashcards' ? (
           <FlashcardsView />
+        ) : viewMode === 'practice' ? (
+          <PracticeView />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -1629,6 +1684,437 @@ const FORMAT_LABELS: Record<CardFormat, string> = {
 
 function elapsedSince(start: number | null): number | null {
   return start === null ? null : Date.now() - start;
+}
+
+const PRACTICE_CATEGORY_LABELS: Record<PracticeCategory, string> = {
+  grammar: 'Grammar',
+  vocabulary: 'Vocabulary',
+  kanji: 'Kanji',
+  reading: 'Reading',
+  listening: 'Listening',
+};
+
+const PRACTICE_CATEGORIES: { value: PracticeCategory | 'all'; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'grammar', label: 'Grammar' },
+  { value: 'vocabulary', label: 'Vocabulary' },
+  { value: 'kanji', label: 'Kanji' },
+  { value: 'reading', label: 'Reading' },
+  { value: 'listening', label: 'Listening' },
+];
+
+function PracticeView() {
+  const [tests, setTests] = useState<PracticeTestSummary[]>([]);
+  const [category, setCategory] = useState<PracticeCategory | 'all'>('all');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [test, setTest] = useState<PracticeTest | null>(null);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [result, setResult] = useState<PracticeSubmitResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<PracticeTestSummary[]>('/api/practice/tests')
+      .then((data) => {
+        if (cancelled) return;
+        setTests(data);
+        if (data.length > 0) {
+          setSelectedId((current) => current ?? data[0].id);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load N5 tests.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    apiRequest<PracticeTest>(`/api/practice/tests/${selectedId}`)
+      .then((data) => {
+        if (cancelled) return;
+        setTest(data);
+        setAnswers({});
+        setResult(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load this test.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const filtered = useMemo(
+    () => (category === 'all' ? tests : tests.filter((item) => item.category === category)),
+    [category, tests]
+  );
+
+  const detailLoading = selectedId !== null && test?.id !== selectedId;
+  const answeredCount = Object.keys(answers).length;
+  const complete = test !== null && answeredCount >= test.question_count;
+  const totalQuestions = useMemo(
+    () => tests.reduce((sum, item) => sum + item.question_count, 0),
+    [tests]
+  );
+
+  const selectTest = (id: number) => {
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setTest(null);
+    setAnswers({});
+    setResult(null);
+    setError(null);
+  };
+
+  const chooseAnswer = (number: number, value: number) => {
+    if (result) return;
+    setAnswers((current) => ({ ...current, [number]: value }));
+  };
+
+  const submit = async () => {
+    if (!test || !complete) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const submitted = await apiRequest<PracticeSubmitResult>(
+        `/api/practice/tests/${test.id}/submit`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ answers }),
+        }
+      );
+      setResult(submitted);
+      setTests((current) =>
+        current.map((item) =>
+          item.id === test.id
+            ? {
+                ...item,
+                attempt_count: item.attempt_count + 1,
+                best_score: submitted.best_score,
+              }
+            : item
+        )
+      );
+      setTest((current) =>
+        current
+          ? {
+              ...current,
+              attempt_count: current.attempt_count + 1,
+              best_score: submitted.best_score,
+            }
+          : current
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit this test.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const reset = () => {
+    setAnswers({});
+    setResult(null);
+  };
+
+  const optionClass = (number: number, value: number) => {
+    const chosen = answers[number] === value;
+    const questionResult = result?.results.find((item) => item.number === number);
+    if (questionResult) {
+      if (questionResult.correct === value) {
+        return 'border-status-known bg-status-known/10 text-deck-text';
+      }
+      if (chosen) {
+        return 'border-red-500/60 bg-red-500/10 text-deck-text';
+      }
+      return 'border-deck-border text-deck-muted';
+    }
+    return chosen
+      ? 'border-deck-text bg-deck-border text-deck-text'
+      : 'border-deck-border text-deck-muted hover:border-deck-muted hover:text-deck-text';
+  };
+
+  return (
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold mb-1">JLPT N5 Practice</h2>
+          <p className="text-deck-muted text-sm">
+            Imported from JTest4You. Take a test, then reveal the answers.
+          </p>
+        </div>
+        <a
+          href="https://japanesetest4you.com/category/jlpt-n5/"
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text hover:border-[#555] transition-colors"
+        >
+          <ExternalLink size={14} /> Source
+        </a>
+      </header>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <StatCard title="Tests" value={tests.length} />
+        <StatCard title="Questions" value={totalQuestions} />
+        <StatCard
+          title="Attempted"
+          value={tests.filter((item) => item.attempt_count > 0).length}
+          color="text-status-seen"
+        />
+        <StatCard
+          title="Best Scores"
+          value={tests.filter((item) => item.best_score !== null).length}
+          color="text-status-known"
+        />
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-5">
+        {PRACTICE_CATEGORIES.map((item) => (
+          <button
+            key={item.value}
+            onClick={() => setCategory(item.value)}
+            className={`px-3 py-1.5 rounded-lg border text-sm transition-colors ${
+              category === item.value
+                ? 'border-deck-text bg-deck-border text-deck-text'
+                : 'border-deck-border text-deck-muted hover:text-deck-text'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
+
+      {loading ? (
+        <div className="py-20 text-center text-deck-muted">Loading N5 tests...</div>
+      ) : tests.length === 0 ? (
+        <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center">
+          <ClipboardList size={28} className="mx-auto mb-3 text-deck-muted" />
+          <h3 className="text-lg font-semibold mb-1">No tests imported</h3>
+          <p className="text-deck-muted text-sm">
+            Run `python -m app.cli import-jtest4you-n5` from the backend.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+          <aside className="bg-deck-surface border border-deck-border rounded-xl p-2 max-h-[70vh] overflow-y-auto">
+            {filtered.length === 0 ? (
+              <p className="p-4 text-sm text-deck-muted">No tests in this category.</p>
+            ) : (
+              filtered.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => selectTest(item.id)}
+                  className={`w-full text-left p-3 rounded-lg border mb-1 transition-colors ${
+                    item.id === selectedId
+                      ? 'border-deck-text bg-deck-border'
+                      : 'border-transparent hover:bg-deck-bg'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-wider text-deck-muted">
+                      {PRACTICE_CATEGORY_LABELS[item.category]}
+                    </span>
+                    <span className="text-[10px] text-deck-muted">
+                      {item.question_count} Q
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium mt-1 leading-snug">{item.title}</p>
+                  <p className="text-[11px] text-deck-muted mt-1">
+                    {item.best_score === null
+                      ? 'Not attempted'
+                      : `Best ${item.best_score}/${item.question_count} · ${item.attempt_count} attempt${item.attempt_count === 1 ? '' : 's'}`}
+                  </p>
+                </button>
+              ))
+            )}
+          </aside>
+
+          <section className="min-w-0">
+            {detailLoading ? (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center text-deck-muted">
+                Loading test...
+              </div>
+            ) : test ? (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-5 md:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                  <div>
+                    <span className="text-[10px] uppercase tracking-wider text-deck-muted">
+                      {PRACTICE_CATEGORY_LABELS[test.category]} · {test.question_count} questions
+                    </span>
+                    <h3 className="text-lg font-semibold mt-1">{test.title}</h3>
+                  </div>
+                  <a
+                    href={test.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 text-xs text-deck-muted hover:text-deck-text"
+                  >
+                    Original <ExternalLink size={12} />
+                  </a>
+                </div>
+
+                {result && (
+                  <div className="mb-5 rounded-xl border border-status-known/40 bg-status-known/10 p-4">
+                    <p className="text-lg font-semibold">
+                      {result.score}/{result.total} correct
+                    </p>
+                    <p className="text-sm text-deck-muted">
+                      Best score: {result.best_score}/{result.total}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  {test.blocks.map((block, index) => {
+                    if (block.type === 'text') {
+                      const text = block.text ?? '';
+                      const heading =
+                        text.startsWith('Reading Passage') || /^\d+\. Question/.test(text);
+                      return (
+                        <p
+                          key={index}
+                          className={`whitespace-pre-wrap leading-relaxed ${
+                            heading ? 'text-sm font-semibold text-deck-text pt-2' : 'text-sm text-deck-text'
+                          }`}
+                        >
+                          {text}
+                        </p>
+                      );
+                    }
+                    if (block.type === 'audio') {
+                      return (
+                        <audio
+                          key={index}
+                          controls
+                          preload="none"
+                          src={block.src ?? ''}
+                          className="w-full"
+                        />
+                      );
+                    }
+                    if (block.type === 'image') {
+                      return (
+                        <img
+                          key={index}
+                          src={block.src ?? ''}
+                          alt={block.alt ?? ''}
+                          loading="lazy"
+                          className="max-h-96 max-w-full rounded-lg border border-deck-border bg-white p-2"
+                        />
+                      );
+                    }
+                    if (block.type !== 'question') return null;
+                    const number = block.number ?? 0;
+                    const questionResult = result?.results.find(
+                      (item) => item.number === number
+                    );
+                    return (
+                      <div
+                        key={index}
+                        className="rounded-xl border border-deck-border bg-deck-bg p-4"
+                      >
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-deck-border text-deck-muted">
+                            Q{number}
+                          </span>
+                          {questionResult && (
+                            <span
+                              className={`text-[10px] font-semibold ${
+                                questionResult.is_correct
+                                  ? 'text-status-known'
+                                  : 'text-red-400'
+                              }`}
+                            >
+                              {questionResult.is_correct ? 'Correct' : 'Incorrect'}
+                            </span>
+                          )}
+                        </div>
+                        {block.prompt && (
+                          <p className="text-sm whitespace-pre-wrap mb-3">{block.prompt}</p>
+                        )}
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {(block.options ?? []).map((option) => (
+                            <button
+                              key={option.value}
+                              onClick={() => chooseAnswer(number, option.value)}
+                              disabled={result !== null}
+                              className={`flex items-start gap-2 text-left px-3 py-2 rounded-lg border text-sm transition-colors disabled:cursor-default ${optionClass(number, option.value)}`}
+                            >
+                              <span className="w-5 h-5 shrink-0 rounded-full border border-current flex items-center justify-center text-[10px]">
+                                {option.value}
+                              </span>
+                              <span className="whitespace-pre-wrap">{option.text}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {questionResult && (
+                          <p className="text-xs text-deck-muted mt-2">
+                            Answer: {questionResult.correct}
+                            {questionResult.explanation
+                              ? ` — ${questionResult.explanation}`
+                              : ''}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {test.new_words.length > 0 && (
+                  <details className="mt-5 rounded-xl border border-deck-border p-4">
+                    <summary className="text-sm font-semibold cursor-pointer">
+                      New words ({test.new_words.length})
+                    </summary>
+                    <div className="mt-3 grid gap-1 sm:grid-cols-2 text-xs text-deck-muted">
+                      {test.new_words.map((word) => (
+                        <span key={word}>{word}</span>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
+                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-deck-border pt-4">
+                  <button
+                    onClick={() => void submit()}
+                    disabled={!complete || submitting || result !== null}
+                    className="px-4 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium disabled:opacity-40"
+                  >
+                    {submitting ? 'Checking...' : 'Submit answers'}
+                  </button>
+                  <button
+                    onClick={reset}
+                    disabled={submitting}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text disabled:opacity-40"
+                  >
+                    <RotateCcw size={14} /> Retry
+                  </button>
+                  <span className="text-xs text-deck-muted">
+                    {answeredCount}/{test.question_count} answered
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center text-deck-muted">
+                Select a test to begin.
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function FlashcardsView() {
