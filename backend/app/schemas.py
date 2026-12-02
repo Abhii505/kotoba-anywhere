@@ -316,3 +316,62 @@ class PracticeSubmitOut(BaseModel):
     total: int
     best_score: int
     results: list[PracticeQuestionResult] = Field(default_factory=list)
+
+
+class SentenceEntryOut(BaseModel):
+    id: int
+    forms: list[str] = Field(default_factory=list)
+    readings: list[str] = Field(default_factory=list)
+    meanings: list[str] = Field(default_factory=list)
+    jlpt: str | None = None
+    is_common: bool = False
+
+
+class SentenceTokenOut(BaseModel):
+    ord: int
+    surface: str
+    lemma: str | None = None
+    reading: str | None = None
+    pos: str | None = None
+    entry_id: int | None = None
+    entry: SentenceEntryOut | None = None
+
+
+class SentenceTranslationOut(BaseModel):
+    id: int
+    text: str
+    lang: str
+    license: str | None = None
+
+
+class SentenceSummaryOut(BaseModel):
+    id: int
+    text: str
+    lang: str
+    license: str | None = None
+    translation: str | None = None
+    token_count: int = 0
+    linked_count: int = 0
+
+
+class SentenceDetailOut(SentenceSummaryOut):
+    tokens: list[SentenceTokenOut] = Field(default_factory=list)
+    translations: list[SentenceTranslationOut] = Field(default_factory=list)
+
+
+class SentenceListOut(BaseModel):
+    query: str | None = None
+    total: int
+    results: list[SentenceSummaryOut] = Field(default_factory=list)
+
+
+class SentenceExtractRequest(BaseModel):
+    include_particles: bool = False
+    state: Literal["new", "seen", "known"] = "new"
+
+
+class SentenceExtractOut(BaseModel):
+    added: int
+    existing: int
+    total: int
+    words: list[str] = Field(default_factory=list)

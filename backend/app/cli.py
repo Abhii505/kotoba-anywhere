@@ -11,6 +11,7 @@ from .db import create_db_engine, default_db_path, get_database_url
 from .services.ingest_jmdict import ingest_jmdict
 from .services.ingest_jtest4you import import_n5
 from .services.ingest_kanji import ingest_kanjidic, ingest_kanjivg, link_kanji_words
+from .services.ingest_tatoeba import ingest_tatoeba
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -68,6 +69,8 @@ def cmd_stats(args: argparse.Namespace) -> None:
             "cards",
             "practice_tests",
             "practice_attempts",
+            "sentence_tokens",
+            "sentence_links",
         ):
             try:
                 count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -125,6 +128,29 @@ def cmd_import_jtest4you(args: argparse.Namespace) -> None:
         print(f"skipped: {error}")
 
 
+def cmd_ingest_tatoeba(args: argparse.Namespace) -> None:
+    from sqlalchemy.orm import sessionmaker
+
+    path = _db_path(args.db)
+    engine = create_db_engine("sqlite:///" + path.as_posix())
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        with factory() as session:
+            result = ingest_tatoeba(
+                session,
+                Path(args.sentences),
+                translations_path=Path(args.translations) if args.translations else None,
+                links_path=Path(args.links) if args.links else None,
+                limit=None if args.limit == 0 else args.limit,
+                replace=args.replace,
+            )
+    finally:
+        engine.dispose()
+
+    for key, value in result.items():
+        print(f"{key}: {value}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -172,6 +198,26 @@ def build_parser() -> argparse.ArgumentParser:
     practice.add_argument("--db", default=None)
     practice.add_argument("--limit", type=int, default=None)
     practice.set_defaults(func=cmd_import_jtest4you)
+
+    tatoeba = sub.add_parser(
+        "ingest-tatoeba", help="Import Tatoeba Japanese sentences"
+    )
+    tatoeba.add_argument("--db", default=None)
+    tatoeba.add_argument(
+        "--sentences",
+        default=str(_ROOT / "data" / "tatoeba" / "jpn_sentences.tsv.bz2"),
+    )
+    tatoeba.add_argument(
+        "--translations",
+        default=str(_ROOT / "data" / "tatoeba" / "eng_sentences.tsv.bz2"),
+    )
+    tatoeba.add_argument(
+        "--links",
+        default=str(_ROOT / "data" / "tatoeba" / "jpn-eng_links.tsv.bz2"),
+    )
+    tatoeba.add_argument("--limit", type=int, default=5000)
+    tatoeba.add_argument("--replace", action="store_true")
+    tatoeba.set_defaults(func=cmd_ingest_tatoeba)
 
     return parser
 

@@ -156,6 +156,7 @@ class Sentence(Base):
     __tablename__ = "sentences"
     __table_args__ = (
         UniqueConstraint("source", "source_id", name="uq_sentences_source_source_id"),
+        Index("ix_sentences_lang", "lang"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -179,6 +180,11 @@ class SentenceLink(Base):
 
 class SentenceToken(Base):
     __tablename__ = "sentence_tokens"
+    __table_args__ = (
+        Index("ix_sentence_tokens_entry_id", "entry_id"),
+        Index("ix_sentence_tokens_lemma", "lemma"),
+        Index("uq_sentence_tokens_sentence_ord", "sentence_id", "ord", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sentence_id: Mapped[int] = mapped_column(
@@ -188,6 +194,7 @@ class SentenceToken(Base):
     surface: Mapped[str] = mapped_column(String(128), nullable=False)
     lemma: Mapped[str | None] = mapped_column(String(128), nullable=True)
     reading: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    pos: Mapped[str | None] = mapped_column(String(64), nullable=True)
     entry_id: Mapped[int | None] = mapped_column(
         ForeignKey("dict_entries.id", ondelete="SET NULL"), nullable=True
     )

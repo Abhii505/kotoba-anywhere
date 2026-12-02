@@ -1,10 +1,10 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw, ClipboardList, ExternalLink } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw, ClipboardList, ExternalLink, MessagesSquare } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice';
+type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice' | 'sentences';
 
 interface DictEntry {
   reading: string;
@@ -183,6 +183,60 @@ interface PracticeSubmitResult {
   results: PracticeQuestionResult[];
 }
 
+interface SentenceEntry {
+  id: number;
+  forms: string[];
+  readings: string[];
+  meanings: string[];
+  jlpt: string | null;
+  is_common: boolean;
+}
+
+interface SentenceToken {
+  ord: number;
+  surface: string;
+  lemma: string | null;
+  reading: string | null;
+  pos: string | null;
+  entry_id: number | null;
+  entry: SentenceEntry | null;
+}
+
+interface SentenceTranslation {
+  id: number;
+  text: string;
+  lang: string;
+  license: string | null;
+}
+
+interface SentenceSummary {
+  id: number;
+  text: string;
+  lang: string;
+  license: string | null;
+  translation: string | null;
+  token_count: number;
+  linked_count: number;
+}
+
+interface SentenceDetail extends SentenceSummary {
+  tokens: SentenceToken[];
+  translations: SentenceTranslation[];
+}
+
+interface SentenceListResponse {
+  query: string | null;
+  total: number;
+  results: SentenceSummary[];
+}
+
+interface SentenceExtractResult {
+  added: number;
+  existing: number;
+  total: number;
+  words: string[];
+}
+
 type Token = { segment: string; isWordLike: boolean };
 
 // Tokenizer using standard browser Intl APIs (Zero dependencies, great fallback)
@@ -325,7 +379,7 @@ export default function App() {
       if (!matchesSearch) return false;
 
       // 2. View Mode Filter
-      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study' || viewMode === 'dictionary' || viewMode === 'kanji') return true;
+      if (viewMode === 'all' || viewMode === 'stats' || viewMode === 'study' || viewMode === 'dictionary' || viewMode === 'kanji' || viewMode === 'sentences') return true;
 
       const tokens = tokenize(phrase.jp).filter(t => t.isWordLike).map(t => t.segment);
       if (viewMode === 'new') return tokens.some(t => vocabStatuses[t] === 'new');
@@ -352,6 +406,7 @@ export default function App() {
             <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
             <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
             <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
+            <SidebarBtn icon={<MessagesSquare size={18} />} label="Sentences" active={viewMode === 'sentences'} onClick={() => setViewMode('sentences')} />
             <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
             <SidebarBtn icon={<Layers size={18} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
             <SidebarBtn icon={<ClipboardList size={18} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => setViewMode('practice')} />
@@ -396,6 +451,8 @@ export default function App() {
           <DictionaryView />
         ) : viewMode === 'kanji' ? (
           <KanjiView />
+        ) : viewMode === 'sentences' ? (
+          <SentenceLabView onWordClick={setSelectedWord} />
         ) : viewMode === 'vault' ? (
           <VaultView />
         ) : viewMode === 'flashcards' ? (
@@ -1684,6 +1741,293 @@ const FORMAT_LABELS: Record<CardFormat, string> = {
 
 function elapsedSince(start: number | null): number | null {
   return start === null ? null : Date.now() - start;
+}
+
+function SentenceTokenSpan({
+  token,
+  onClick,
+}: {
+  token: SentenceToken;
+  onClick: (word: string) => void;
+}) {
+  const showReading = Boolean(token.reading && token.reading !== token.surface);
+  const content = showReading ? (
+    <ruby>
+      {token.surface}
+      <rt className="text-[9px] text-deck-muted">{token.reading}</rt>
+    </ruby>
+  ) : (
+    token.surface
+  );
+
+  if (token.entry_id === null) {
+    return <span className="font-jp">{content}</span>;
+  }
+
+  const word = token.lemma || token.surface;
+  const meaning = token.entry?.meanings.join('; ');
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(word)}
+      title={meaning || word}
+      className="font-jp border-b border-transparent hover:border-deck-text hover:bg-deck-border/50 rounded-sm px-0.5 transition-colors"
+    >
+      {content}
+    </button>
+  );
+}
+
+function SentenceLabView({ onWordClick }: { onWordClick: (word: string) => void }) {
+  const [query, setQuery] = useState('');
+  const [request, setRequest] = useState({ q: '', random: false, nonce: 0 });
+  const [sentences, setSentences] = useState<SentenceSummary[]>([]);
+  const [total, setTotal] = useState(0);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<SentenceDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractResult, setExtractResult] = useState<SentenceExtractResult | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const params = new URLSearchParams({ limit: '20', lang: 'jpn' });
+    if (request.q) params.set('q', request.q);
+    if (request.random) params.set('random', 'true');
+    apiRequest<SentenceListResponse>(`/api/sentences?${params.toString()}`)
+      .then((data) => {
+        if (cancelled) return;
+        setSentences(data.results);
+        setTotal(data.total);
+        setSelectedId(data.results[0]?.id ?? null);
+        setDetail(null);
+        setExtractResult(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load sentences.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [request]);
+
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    apiRequest<SentenceDetail>(`/api/sentences/${selectedId}`)
+      .then((data) => {
+        if (!cancelled) setDetail(data);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load this sentence.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, request.nonce]);
+
+  const detailLoading = selectedId !== null && detail === null && !error;
+
+  const runSearch = (random: boolean) => {
+    setLoading(true);
+    setError(null);
+    setRequest((current) => ({
+      q: query.trim(),
+      random,
+      nonce: current.nonce + 1,
+    }));
+  };
+
+  const selectSentence = (id: number) => {
+    if (id === selectedId) return;
+    setSelectedId(id);
+    setDetail(null);
+    setExtractResult(null);
+    setError(null);
+  };
+
+  const extractWords = async () => {
+    if (!detail) return;
+    setExtracting(true);
+    setError(null);
+    try {
+      const result = await apiRequest<SentenceExtractResult>(
+        `/api/sentences/${detail.id}/extract`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ include_particles: false, state: 'new' }),
+        }
+      );
+      setExtractResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not extract words.');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <header className="mb-6">
+        <h2 className="text-2xl font-semibold mb-1">Sentence Laboratory</h2>
+        <p className="text-deck-muted text-sm">
+          Tatoeba sentences with token-level readings and dictionary links.
+        </p>
+      </header>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          runSearch(false);
+        }}
+        className="flex flex-wrap gap-2 mb-5"
+      >
+        <div className="relative flex-1 min-w-[220px]">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-deck-muted" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search Japanese or English..."
+            className="w-full bg-deck-surface border border-deck-border rounded-lg pl-9 pr-3 py-2 text-sm outline-none focus:border-deck-muted"
+          />
+        </div>
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium"
+        >
+          Search
+        </button>
+        <button
+          type="button"
+          onClick={() => runSearch(true)}
+          className="px-4 py-2 rounded-lg border border-deck-border text-sm text-deck-muted hover:text-deck-text"
+        >
+          Random
+        </button>
+      </form>
+
+      {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
+
+      {loading ? (
+        <div className="py-20 text-center text-deck-muted">Loading sentences...</div>
+      ) : sentences.length === 0 ? (
+        <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center">
+          <MessagesSquare size={28} className="mx-auto mb-3 text-deck-muted" />
+          <h3 className="text-lg font-semibold mb-1">No sentences found</h3>
+          <p className="text-deck-muted text-sm">
+            Import Tatoeba data with `python -m app.cli ingest-tatoeba`.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+          <aside className="bg-deck-surface border border-deck-border rounded-xl p-2 max-h-[72vh] overflow-y-auto">
+            <p className="px-2 py-2 text-[10px] uppercase tracking-wider text-deck-muted">
+              {total} sentence{total === 1 ? '' : 's'}
+            </p>
+            {sentences.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => selectSentence(item.id)}
+                className={`w-full text-left p-3 rounded-lg border mb-1 transition-colors ${
+                  item.id === selectedId
+                    ? 'border-deck-text bg-deck-border'
+                    : 'border-transparent hover:bg-deck-bg'
+                }`}
+              >
+                <p className="font-jp text-sm leading-relaxed">{item.text}</p>
+                <p className="text-xs text-deck-muted mt-1 leading-snug">
+                  {item.translation ?? 'No English translation'}
+                </p>
+                <p className="text-[10px] text-deck-muted mt-1">
+                  {item.linked_count}/{item.token_count} tokens linked
+                </p>
+              </button>
+            ))}
+          </aside>
+
+          <section className="min-w-0">
+            {detailLoading ? (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center text-deck-muted">
+                Loading sentence...
+              </div>
+            ) : detail ? (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-5 md:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <span className="text-[10px] uppercase tracking-wider text-deck-muted">
+                    Tatoeba · {detail.license ?? 'CC BY 2.0 FR'}
+                  </span>
+                  <a
+                    href={`https://tatoeba.org/en/sentences/show/${detail.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1 text-xs text-deck-muted hover:text-deck-text"
+                  >
+                    Original <ExternalLink size={12} />
+                  </a>
+                </div>
+
+                <div className="font-jp text-2xl leading-loose tracking-wide">
+                  {detail.tokens.map((token) => (
+                    <SentenceTokenSpan
+                      key={token.ord}
+                      token={token}
+                      onClick={onWordClick}
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-4 space-y-1 border-t border-deck-border pt-4">
+                  {detail.translations.map((translation) => (
+                    <p key={translation.id} className="text-sm text-deck-text/90">
+                      {translation.text}
+                    </p>
+                  ))}
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <button
+                    onClick={() => void extractWords()}
+                    disabled={extracting}
+                    className="px-4 py-2 rounded-lg bg-deck-text text-deck-bg text-sm font-medium disabled:opacity-40"
+                  >
+                    {extracting ? 'Extracting...' : 'Add words to Vault'}
+                  </button>
+                  <span className="text-xs text-deck-muted">
+                    {detail.linked_count}/{detail.token_count} tokens linked
+                  </span>
+                </div>
+
+                {extractResult && (
+                  <div className="mt-4 rounded-lg border border-status-known/40 bg-status-known/10 p-3 text-sm">
+                    Added {extractResult.added} word
+                    {extractResult.added === 1 ? '' : 's'}
+                    {extractResult.existing > 0
+                      ? `; ${extractResult.existing} already in the Vault`
+                      : ''}
+                    {extractResult.words.length > 0 ? `: ${extractResult.words.join('、')}` : '.'}
+                  </div>
+                )}
+
+                <p className="mt-4 text-xs text-deck-muted">
+                  Click any linked word to open the dictionary.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-deck-surface border border-deck-border rounded-xl p-10 text-center text-deck-muted">
+                Select a sentence to inspect its tokens.
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const PRACTICE_CATEGORY_LABELS: Record<PracticeCategory, string> = {
