@@ -16,7 +16,7 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~279 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`. Tatoeba `.tsv.bz2` files live in `backend/data/tatoeba/` (git-ignored).
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
