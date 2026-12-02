@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–5 implemented, committed, and pushed. N5 Practice Tests side track committed as `f386e0f`; see `SESSION_STATE.md` for the live halt point |
-| **Date** | 2026-11-28 (audit); updated 2026-12-01 |
+| **Status** | Phases 1A–6 implemented, committed, and pushed. N5 Practice Tests side track committed as `f386e0f`; Phase 6 Sentence Laboratory committed as `afd3b45`; see `SESSION_STATE.md` for the live halt point |
+| **Date** | 2026-11-28 (audit); updated 2026-12-02 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | `master` synced with `origin/master` at `90a6fd7` |
+| **Git** | `master` synced with `origin/master` at `afd3b45` |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.
@@ -390,7 +390,7 @@ Add `npm run test`, `npm run typecheck`, `pytest`, and a lint gate; enable `stri
 
 **N5 Practice Tests side track**: import 126 JTest4You N5 tests (grammar, vocabulary, kanji, listening, reading), practice API with server-side answer checking, and an N5 Tests UI. Not a numbered roadmap phase; committed as `f386e0f`.
 
-**Phase 6 — Sentence Laboratory**: ingest Tatoeba; tokenize; furigana; word links; extract vocab. Reuse: token UI. Acceptance: sentence breakdown with dictionary links. Complexity: High.
+**Phase 6 — Sentence Laboratory**: ingest Tatoeba; tokenize; furigana; word links; extract vocab. Reuse: token UI. Acceptance: sentence breakdown with dictionary links. Complexity: High. **Done** (`afd3b45`).
 
 **Phase 7 — JLPT Dashboard**: N5–N1 stats, streaks, accuracy, weak categories. Reuse: `StatCard`. Acceptance: figures reconcile with review logs. Complexity: Medium.
 

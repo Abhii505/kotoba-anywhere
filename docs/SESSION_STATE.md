@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-01 |
-| **Current phase** | Phase 5 (Flashcards & SRS) — **committed and pushed** (`d531a53`). N5 Practice Tests side track committed (`f386e0f`). |
-| **Next phase** | Phase 6 — not started; requires explicit approval. |
-| **Halt point** | N5 practice importer/API/UI, migration `0004_practice_tests`, tests, lint, and build are complete and committed (`f386e0f`). |
+| **Last updated** | 2026-12-02 |
+| **Current phase** | Phase 6 (Sentence Laboratory) — **committed and pushed** (`afd3b45`). Phase 5 (`d531a53`) and the N5 Practice Tests side track (`f386e0f`) are also committed and pushed. |
+| **Next phase** | Phase 7 — requires explicit approval after manual Phase 6 review. |
+| **Halt point** | Phase 6 code is complete and pushed; 5,000 Japanese Tatoeba sentences imported; 47 backend tests, lint, and build pass. Manual browser review is pending. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,12 +16,12 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
-- Dictionary DB: `backend/data/kotoba.db` (~250 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`.
+- Dictionary DB: `backend/data/kotoba.db` (~279 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`. Tatoeba `.tsv.bz2` files live in `backend/data/tatoeba/` (git-ignored).
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
-- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Vocabulary Vault**, **Flashcards**, and **N5 Tests** views are in the sidebar. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
-- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (42 tests) all pass. Migrations `0002_vocab_vault`, `0003_srs_cards`, and `0004_practice_tests` are applied to the real DB. The real DB contains 126 imported N5 practice tests and 0 practice attempts.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Sentences**, **Vocabulary Vault**, **Flashcards**, and **N5 Tests** views are in the sidebar. The Sentence Lab shows token ruby, clickable dictionary links, translations, and one-click vocabulary extraction. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
+- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (47 tests) all pass. Migrations `0002_vocab_vault`, `0003_srs_cards`, `0004_practice_tests`, and `0005_sentence_lab` are applied to the real DB. The real DB contains 126 imported N5 practice tests, 0 practice attempts, 10,659 sentence rows (5,000 Japanese + 5,659 English), 74,174 Japanese tokens, and 5,737 sentence links.
 
 ## What was done (Phase 1A)
 
@@ -76,6 +76,17 @@
 5. **Frontend** — new **N5 Tests** sidebar view: category filters, test list, best/attempt stats, text/audio/image/question blocks, answer selection, submit/results, correct-answer feedback, new words, retry, and original-source links.
 6. **Tests** — `tests/test_practice_import.py` covers radio, reading fallback, and listening media parsing; `tests/test_practice_api.py` covers list/detail answer hiding, scoring, attempt persistence, and 404s. Suite: **42 passed**.
 
+## What was done (Phase 6 — Sentence Laboratory)
+
+1. **Source** — Tatoeba Japanese/English sentence and link exports (`jpn_sentences`, `eng_sentences`, `jpn-eng_links`) under CC BY 2.0 FR. Files are downloaded into `backend/data/tatoeba/` and git-ignored.
+2. **Tokenization** — `backend/app/services/tokenize.py` uses SudachiPy (`SplitMode.C`) for surface, dictionary form, hiragana reading, and POS. Content-token extraction covers nouns, pronouns, verbs, adjectives, 形状詞, adverbs, 連体詞, conjunctions, and interjections. Particles, auxiliaries, punctuation, and whitespace are not linked.
+3. **Dictionary linking** — Entry candidates are matched by surface, lemma, and reading. The linker prefers dictionary POS matches (e.g. 代名詞 → pronoun), then exact forms, primary forms, and `common_rank`, so kana like きみ resolves to 君 rather than 気味.
+4. **Schema/migration** — `sentence_tokens` gained `pos` plus indexes on sentence language, token entry, token lemma, and unique `(sentence_id, ord)`. Migration `0005_sentence_lab` is applied to the real DB.
+5. **Importer** — `backend/app/services/ingest_tatoeba.py` streams TSV/BZ2 files, upserts Japanese and English rows, links translations, tokenizes in batches, and links dictionary entries. CLI: `python -m app.cli ingest-tatoeba --limit 5000 --replace`.
+6. **API** — `GET /api/sentences` (search over Japanese text, English translations, and token surfaces/lemmas; random/limit/offset), `GET /api/sentences/{id}` (tokens, readings, dictionary entries, translations), and `POST /api/sentences/{id}/extract` (add content words to the Vault).
+7. **Frontend** — new **Sentences** sidebar view: search/random, sentence list, token-level ruby, clickable dictionary links, translations, Tatoeba attribution, linked-token counts, and **Add words to Vault**.
+8. **Data/tests** — 5,000 Japanese sentences (plus 5,659 English translations) imported: 74,174 tokens and 5,737 links. `tests/test_sentences.py` covers tokenizer output, TSV import, POS-aware linking, particle skipping, search/detail, extraction, and 404s. Suite: **47 passed**.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
@@ -83,9 +94,12 @@
 - Romaji lookup: `taberu` → 食べる; `neko` → 猫; `sushi` → 寿司; `kanpai` → 乾杯; `gakkou` → 学校; `toukyou` → 東京.
 - Kanji lookup: `猫` → 11 strokes, radical ⺨, components ⺨/犬/苗/艹/艸/田, 6 linked words; `日` → radical 日; `食` → radical 食; `𠮟` (astral plane) → radical 口, 3 linked words.
 - Warm local latency: Japanese exact 12–80 ms; English exact gloss ~50 ms after the expression index; romaji 12–46 ms; kanji detail/words ~10–30 ms.
-- `npm run backend:test` → 42 passed.
+- Sentence search: `猫` → 677 results; English `cats` → 1 result; sentence detail returns tokens, readings, translations, and linked entries.
+- Sentence linking: `きみ` → 君 (pronoun), not 気味; particle `に` is intentionally unlinked.
+- Tatoeba import (5,000): 5,000 Japanese sentences, 5,659 English translations, 5,737 links, 74,174 tokens, 34,532 linked tokens in ~25 s.
+- `npm run backend:test` → 47 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
-- Alembic: `0004_practice_tests (head)`; `vocab_collections`, the SRS indexes, `practice_tests`, and `practice_attempts` exist in the real DB.
+- Alembic: `0005_sentence_lab (head)`; `vocab_collections`, the SRS indexes, `practice_tests`, `practice_attempts`, and the sentence-lab indexes exist in the real DB.
 - SRS smoke (real DB): `cards=0 due=0 target=20 queue=0`.
 - N5 import smoke: 126 tests imported, 0 skipped, 0 errors; 988 question blocks, 220 audio, 266 images; category counts 26/24/19/43/14; 0 malformed question blocks. Reading and early listening sets have 5–10 questions each.
 - Practice API smoke: list returns 126 tests with correct category counts; detail returns blocks without answers; submit/attempt flow covered by tests.
@@ -93,19 +107,20 @@
 
 ## Halt point / pending
 
-- **Phase 5 is committed (`d531a53`) and pushed.** Do not start Phase 6 without explicit approval.
-- **N5 Practice Tests are committed (`f386e0f`) and pushed.** Migration `0004_practice_tests` is applied and the real DB has 126 imported tests.
-- `master` was synced at `5925393` before the N5 side track and now includes `f386e0f`. No force-push is needed.
+- **Phase 5 (`d531a53`) and the N5 Practice Tests side track (`f386e0f`) are committed and pushed.** `master` is synced at `d0b13c6`.
+- **Phase 6 is committed and pushed (`afd3b45`).** Migration `0005_sentence_lab` is applied; the real DB has 5,000 Japanese sentences and 47 tests pass. Do not start Phase 7 without explicit approval.
+- `backend/data/tatoeba/` and the `.bz2` exports are git-ignored. Only the 5,000-sentence sample is imported; use `--limit 0` for the full Tatoeba export.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
 - Romaji long vowels (`tokyo`, `kyoto`, `osaka`) are not expanded to `う`; use kana or `toukyou` style.
-- Manual browser check of the Vault, Flashcards, and N5 Tests views is still worthwhile.
+- Manual browser check of the Vault, Flashcards, N5 Tests, and Sentence Lab views is still worthwhile.
 - N5 imported media uses remote JTest4You URLs; if the site blocks requests, audio/image blocks may not render offline.
+- Tatoeba attribution (CC BY 2.0 FR) is shown in the Sentence Lab detail; keep it visible.
 
 ## Next action
 
-1. User review of the N5 Tests view in the browser.
-2. Phase 6 (Sentence Laboratory) only after explicit approval.
+1. Manual browser review of the Sentence Lab: search, random, token ruby, dictionary click, extraction.
+2. Start Phase 7 only after explicit approval.
 3. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
 
 ## Commands
@@ -123,6 +138,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m app.cli ingest-kanjivg --replace
 .\.venv\Scripts\python.exe -m app.cli link-kanji-words
 .\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
+.\.venv\Scripts\python.exe -m app.cli ingest-tatoeba --limit 5000 --replace
 
 # Frontend (from repo root)
 npm run dev
@@ -150,3 +166,4 @@ npm run build
 | 2026-11-30 | Phase 4 implemented: vocab collections/tags schema + migration, full vocab/collection/tag API, v3 export/import, Vocabulary Vault UI, DB status sync, 29 tests. Committed as `90a6fd7` and pushed. |
 | 2026-12-01 | Phase 5 implemented: deterministic SM-2 scheduler, SRS schema/indexes + migration `0003_srs_cards`, full `/api/srs/*` API, Flashcards UI, Vault add-card actions, 36 tests. Committed as `d531a53` and pushed. |
 | 2026-12-01 | N5 Practice Tests side track: JTest4You importer, `PracticeTest`/`PracticeAttempt` + migration `0004_practice_tests`, practice API, N5 Tests UI, 6 new tests (42 total). 126 tests imported into the real DB. Committed as `f386e0f` and pushed. |
+| 2026-12-02 | Phase 6 Sentence Laboratory: Sudachi tokenizer, Tatoeba importer, migration `0005_sentence_lab`, `/api/sentences/*`, Sentence Lab UI, POS-aware dictionary linking, 5 new tests (47 total), 5,000 Japanese sentences imported. Committed as `afd3b45` and pushed. |
