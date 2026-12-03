@@ -318,6 +318,70 @@ class PracticeSubmitOut(BaseModel):
     results: list[PracticeQuestionResult] = Field(default_factory=list)
 
 
+class StatsActivityDay(BaseModel):
+    date: str
+    reviews: int
+    practice_attempts: int
+    practice_questions: int
+    practice_correct: int
+
+
+class StatsSummary(BaseModel):
+    total_vocab: int
+    new_vocab: int
+    seen_vocab: int
+    known_vocab: int
+    total_cards: int
+    due_cards: int
+    total_reviews: int
+    reviews_today: int
+    accuracy_today: int
+    review_accuracy: int
+    study_streak: int
+    longest_streak: int
+    study_days: int
+    practice_attempts: int
+    practice_questions: int
+    practice_correct: int
+    practice_accuracy: int
+    jlpt_labeled: int
+    unlabeled_vocab: int
+    activity: list[StatsActivityDay] = Field(default_factory=list)
+
+
+class JlptLevelStats(BaseModel):
+    level: str
+    dict_total: int
+    vocab_total: int
+    vocab_new: int
+    vocab_seen: int
+    vocab_known: int
+    cards_total: int
+    cards_due: int
+    reviews_total: int
+    reviews_correct: int
+    review_accuracy: int
+    practice_tests: int
+    practice_attempts: int
+    practice_questions: int
+    practice_correct: int
+    practice_accuracy: int
+
+
+class PracticeCategoryStats(BaseModel):
+    category: str
+    tests: int
+    attempts: int
+    questions: int
+    correct: int
+    accuracy: int
+
+
+class JlptStats(BaseModel):
+    levels: list[JlptLevelStats] = Field(default_factory=list)
+    categories: list[PracticeCategoryStats] = Field(default_factory=list)
+
+
 class SentenceEntryOut(BaseModel):
     id: int
     forms: list[str] = Field(default_factory=list)

@@ -33,6 +33,7 @@ backend/data/*.zip
 backend/data/*.bz2
 backend/data/kanjivg/
 backend/data/tatoeba/
+backend/data/openjlpt/
 __pycache__/
 *.py[cod]
 .pytest_cache/

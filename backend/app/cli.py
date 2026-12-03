@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 
 from .db import create_db_engine, default_db_path, get_database_url
+from .services.ingest_jlpt import ingest_jlpt
 from .services.ingest_jmdict import ingest_jmdict
 from .services.ingest_jtest4you import import_n5
 from .services.ingest_kanji import ingest_kanjidic, ingest_kanjivg, link_kanji_words
@@ -79,6 +80,26 @@ def cmd_stats(args: argparse.Namespace) -> None:
             print(f"{table}: {count}")
     finally:
         conn.close()
+
+
+def cmd_ingest_jlpt(args: argparse.Namespace) -> None:
+    from sqlalchemy.orm import sessionmaker
+
+    path = _db_path(args.db)
+    engine = create_db_engine("sqlite:///" + path.as_posix())
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    try:
+        with factory() as session:
+            result = ingest_jlpt(
+                session,
+                Path(args.path),
+                replace=args.replace,
+            )
+    finally:
+        engine.dispose()
+
+    for key, value in result.items():
+        print(f"{key}: {value}")
 
 
 def cmd_ingest_kanjidic(args: argparse.Namespace) -> None:
@@ -168,6 +189,15 @@ def build_parser() -> argparse.ArgumentParser:
     stats = sub.add_parser("stats", help="Show row counts")
     stats.add_argument("--db", default=None)
     stats.set_defaults(func=cmd_stats)
+
+    jlpt = sub.add_parser(
+        "ingest-jlpt",
+        help="Apply OpenJLPT N5-N1 vocabulary levels to JMdict entries",
+    )
+    jlpt.add_argument("--path", default=str(_ROOT / "data" / "openjlpt"))
+    jlpt.add_argument("--db", default=None)
+    jlpt.add_argument("--replace", action="store_true")
+    jlpt.set_defaults(func=cmd_ingest_jlpt)
 
     kanjidic = sub.add_parser("ingest-kanjidic", help="Load KANJIDIC2 into SQLite")
     kanjidic.add_argument("--path", default=str(_ROOT / "data" / "kanjidic2.xml.gz"))

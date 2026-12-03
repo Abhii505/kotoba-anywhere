@@ -131,6 +131,70 @@ interface SrsStats {
   suspended: number;
 }
 
+interface StatsActivityDay {
+  date: string;
+  reviews: number;
+  practice_attempts: number;
+  practice_questions: number;
+  practice_correct: number;
+}
+
+interface StatsSummary {
+  total_vocab: number;
+  new_vocab: number;
+  seen_vocab: number;
+  known_vocab: number;
+  total_cards: number;
+  due_cards: number;
+  total_reviews: number;
+  reviews_today: number;
+  accuracy_today: number;
+  review_accuracy: number;
+  study_streak: number;
+  longest_streak: number;
+  study_days: number;
+  practice_attempts: number;
+  practice_questions: number;
+  practice_correct: number;
+  practice_accuracy: number;
+  jlpt_labeled: number;
+  unlabeled_vocab: number;
+  activity: StatsActivityDay[];
+}
+
+interface JlptLevelStats {
+  level: string;
+  dict_total: number;
+  vocab_total: number;
+  vocab_new: number;
+  vocab_seen: number;
+  vocab_known: number;
+  cards_total: number;
+  cards_due: number;
+  reviews_total: number;
+  reviews_correct: number;
+  review_accuracy: number;
+  practice_tests: number;
+  practice_attempts: number;
+  practice_questions: number;
+  practice_correct: number;
+  practice_accuracy: number;
+}
+
+interface PracticeCategoryStats {
+  category: string;
+  tests: number;
+  attempts: number;
+  questions: number;
+  correct: number;
+  accuracy: number;
+}
+
+interface JlptStats {
+  levels: JlptLevelStats[];
+  categories: PracticeCategoryStats[];
+}
+
 type PracticeCategory = 'grammar' | 'vocabulary' | 'kanji' | 'reading' | 'listening';
 
 interface PracticeOption {
@@ -415,7 +479,7 @@ export default function App() {
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
             <div className="h-px bg-deck-border my-4" />
             <SidebarBtn icon={<BookOpen size={18} />} label="Study Mode" active={viewMode === 'study'} onClick={() => setViewMode('study')} />
-            <SidebarBtn icon={<BarChart2 size={18} />} label="Statistics" active={viewMode === 'stats'} onClick={() => setViewMode('stats')} />
+            <SidebarBtn icon={<BarChart2 size={18} />} label="JLPT Dashboard" active={viewMode === 'stats'} onClick={() => setViewMode('stats')} />
           </nav>
 
           <div className="mt-12 space-y-3">
@@ -1193,15 +1257,69 @@ function StudyMode({ phrases, statuses, setSelectedWord }: {
   );
 }
 
+const JLPT_STYLES: Record<string, { badge: string; bar: string }> = {
+  N5: { badge: 'bg-status-known/15 text-status-known', bar: 'bg-status-known' },
+  N4: { badge: 'bg-status-seen/15 text-status-seen', bar: 'bg-status-seen' },
+  N3: { badge: 'bg-blue-500/15 text-blue-400', bar: 'bg-blue-500' },
+  N2: { badge: 'bg-amber-500/15 text-amber-400', bar: 'bg-amber-500' },
+  N1: { badge: 'bg-red-500/15 text-red-400', bar: 'bg-red-500' },
+};
+
 function StatsView({ phrases, statuses }: { phrases: Phrase[]; statuses: Record<string, WordStatus> }) {
-  const stats = useMemo(() => {
+  const [summary, setSummary] = useState<StatsSummary | null>(null);
+  const [jlpt, setJlpt] = useState<JlptStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStats = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [nextSummary, nextJlpt] = await Promise.all([
+        apiRequest<StatsSummary>('/api/stats/summary'),
+        apiRequest<JlptStats>('/api/stats/jlpt'),
+      ]);
+      setSummary(nextSummary);
+      setJlpt(nextJlpt);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load dashboard');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiRequest<StatsSummary>('/api/stats/summary'),
+      apiRequest<JlptStats>('/api/stats/jlpt'),
+    ])
+      .then(([nextSummary, nextJlpt]) => {
+        if (cancelled) return;
+        setSummary(nextSummary);
+        setJlpt(nextJlpt);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Could not load dashboard');
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const phraseStats = useMemo(() => {
     const allWords = new Set<string>();
     phrases.forEach((p) => {
       tokenize(p.jp).filter((t) => t.isWordLike).forEach((t) => allWords.add(t.segment));
     });
 
     let newW = 0, seenW = 0, knownW = 0;
-    allWords.forEach(w => {
+    allWords.forEach((w) => {
       if (statuses[w] === 'new') newW++;
       if (statuses[w] === 'seen') seenW++;
       if (statuses[w] === 'known') knownW++;
@@ -1213,33 +1331,188 @@ function StatsView({ phrases, statuses }: { phrases: Phrase[]; statuses: Record<
     return { total: phrases.length, unique: totalVocab, newW, seenW, knownW, knownPercent };
   }, [phrases, statuses]);
 
-  const pct = (count: number) => (stats.unique === 0 ? 0 : (count / stats.unique) * 100);
+  const localPct = (count: number) => (phraseStats.unique === 0 ? 0 : (count / phraseStats.unique) * 100);
+  const weakCategories = (jlpt?.categories ?? [])
+    .filter((category) => category.attempts > 0)
+    .sort((a, b) => a.accuracy - b.accuracy)
+    .slice(0, 4);
+  const activity = summary?.activity ?? [];
+  const activityMax = Math.max(1, ...activity.map((day) => day.reviews + day.practice_attempts));
 
   return (
-    <div className="p-10 max-w-4xl mx-auto w-full">
-      <h2 className="text-2xl font-semibold mb-8">Your Progress</h2>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <StatCard title="Total Phrases" value={stats.total} />
-        <StatCard title="Unique Words" value={stats.unique} />
-        <StatCard title="Known Words" value={stats.knownW} color="text-status-known" />
-        <StatCard title="Fluency" value={`${stats.knownPercent}%`} />
+    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <h2 className="text-2xl font-semibold mb-1">JLPT Dashboard</h2>
+          <p className="text-deck-muted text-sm">N5–N1 progress, streaks, accuracy, and weak spots.</p>
+        </div>
+        <button
+          onClick={() => void loadStats()}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-deck-border bg-deck-surface px-4 py-2 text-sm text-deck-muted hover:text-deck-text hover:border-deck-muted transition-colors disabled:opacity-60"
+        >
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+        </button>
       </div>
 
-      <div className="bg-deck-surface border border-deck-border rounded-xl p-6">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted mb-4">Vocabulary Distribution</h3>
-        <div className="w-full h-4 bg-deck-border rounded-full overflow-hidden flex mb-3">
-          <div style={{ width: `${pct(stats.knownW)}%` }} className="bg-status-known h-full" />
-          <div style={{ width: `${pct(stats.seenW)}%` }} className="bg-status-seen h-full" />
-          <div style={{ width: `${pct(stats.newW)}%` }} className="bg-status-new h-full" />
+      {error && (
+        <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
         </div>
-        <div className="flex justify-between text-sm">
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-known"></span> Know ({stats.knownW})</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-seen"></span> Seen ({stats.seenW})</span>
-          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-new"></span> New ({stats.newW})</span>
-          <span className="flex items-center gap-1 text-deck-muted"> Unmarked ({stats.unique - stats.knownW - stats.seenW - stats.newW})</span>
+      )}
+
+      {loading && !summary ? (
+        <div className="rounded-xl border border-deck-border bg-deck-surface p-8 text-center text-deck-muted">
+          Loading dashboard...
         </div>
-      </div>
+      ) : summary ? (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+            <StatCard title="Study Streak" value={`${summary.study_streak}d`} color="text-status-seen" />
+            <StatCard title="Review Accuracy" value={`${summary.review_accuracy}%`} color="text-status-known" />
+            <StatCard title="Due Now" value={summary.due_cards} />
+            <StatCard title="Practice Accuracy" value={`${summary.practice_accuracy}%`} />
+          </div>
+
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-deck-muted mb-8">
+            <span><b className="text-deck-text">{summary.total_vocab}</b> tracked words</span>
+            <span><b className="text-deck-text">{summary.known_vocab}</b> known</span>
+            <span><b className="text-deck-text">{summary.total_reviews}</b> reviews</span>
+            <span><b className="text-deck-text">{summary.study_days}</b> study days</span>
+            <span><b className="text-deck-text">{summary.practice_attempts}</b> practice attempts</span>
+            <span>Best streak: <b className="text-deck-text">{summary.longest_streak}d</b></span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <section className="lg:col-span-2 rounded-xl border border-deck-border bg-deck-surface p-6">
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <div>
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted">JLPT Progress</h3>
+                  <p className="text-xs text-deck-muted mt-1">Levels use the community OpenJLPT lists; they are unofficial approximations.</p>
+                </div>
+                <span className="text-xs text-deck-muted whitespace-nowrap">{summary.jlpt_labeled} words labeled</span>
+              </div>
+
+              <div className="space-y-4">
+                {(jlpt?.levels ?? []).map((level) => {
+                  const style = JLPT_STYLES[level.level] ?? JLPT_STYLES.N5;
+                  const progress = level.vocab_total === 0 ? 0 : Math.round((level.vocab_known / level.vocab_total) * 100);
+                  return (
+                    <div key={level.level} className="flex items-center gap-3 flex-wrap">
+                      <span className={`inline-flex w-10 justify-center rounded-md px-2 py-1 text-xs font-bold ${style.badge}`}>{level.level}</span>
+                      <div className="flex-1 min-w-[12rem]">
+                        <div className="flex justify-between text-xs text-deck-muted mb-1">
+                          <span>{level.vocab_known} known</span>
+                          <span>{level.vocab_total} tracked / {level.dict_total} words</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-deck-border overflow-hidden">
+                          <div className={`h-full rounded-full ${style.bar}`} style={{ width: `${progress}%` }} />
+                        </div>
+                      </div>
+                      <span className="w-14 text-right text-xs text-deck-muted">{level.cards_due} due</span>
+                      <span className="w-24 text-right text-xs text-deck-muted">{level.practice_accuracy}% practice</span>
+                      <span className="w-20 text-right text-xs text-deck-muted">{level.reviews_total} reviews</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {summary.unlabeled_vocab > 0 && (
+                <p className="mt-5 text-xs text-deck-muted">{summary.unlabeled_vocab} tracked words have no JLPT level.</p>
+              )}
+            </section>
+
+            <section className="rounded-xl border border-deck-border bg-deck-surface p-6">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted mb-1">Weak Categories</h3>
+              <p className="text-xs text-deck-muted mb-5">Lowest practice accuracy so far.</p>
+              {weakCategories.length === 0 ? (
+                <p className="text-sm text-deck-muted">Take a practice test to find weak spots.</p>
+              ) : (
+                <div className="space-y-4">
+                  {weakCategories.map((category) => {
+                    const bar = category.accuracy >= 80 ? 'bg-status-known' : category.accuracy >= 60 ? 'bg-status-seen' : 'bg-red-500';
+                    return (
+                      <div key={category.category}>
+                        <div className="flex justify-between text-sm capitalize mb-1">
+                          <span>{category.category}</span>
+                          <span className="text-deck-muted">{category.accuracy}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-deck-border overflow-hidden">
+                          <div className={`h-full rounded-full ${bar}`} style={{ width: `${category.accuracy}%` }} />
+                        </div>
+                        <p className="mt-1 text-xs text-deck-muted">{category.correct}/{category.questions} questions · {category.attempts} attempts</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="rounded-xl border border-deck-border bg-deck-surface p-6 mb-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted">Last 30 Days</h3>
+                <p className="text-xs text-deck-muted mt-1">Reviews and practice activity.</p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-deck-muted">
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-status-seen"></span> Reviews</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-status-known"></span> Practice</span>
+              </div>
+            </div>
+            <div className="flex items-end gap-1 h-24">
+              {activity.map((day) => {
+                const reviewHeight = Math.round((day.reviews / activityMax) * 100);
+                const practiceHeight = Math.round((day.practice_attempts / activityMax) * 100);
+                return (
+                  <div
+                    key={day.date}
+                    className="flex-1 h-full flex flex-col justify-end gap-px rounded-sm hover:bg-deck-border/30"
+                    title={`${day.date}: ${day.reviews} reviews, ${day.practice_attempts} practice attempts`}
+                  >
+                    {day.practice_attempts > 0 && <div className="bg-status-known/80 rounded-sm" style={{ height: `${practiceHeight}%` }} />}
+                    {day.reviews > 0 && <div className="bg-status-seen/80 rounded-sm" style={{ height: `${reviewHeight}%` }} />}
+                    {day.reviews + day.practice_attempts === 0 && <div className="h-px bg-deck-border" />}
+                  </div>
+                );
+              })}
+            </div>
+            {activity.length > 0 && (
+              <div className="mt-2 flex justify-between text-[10px] text-deck-muted">
+                <span>{activity[0].date.slice(5)}</span>
+                <span>Today</span>
+              </div>
+            )}
+          </section>
+
+          <section className="border-t border-deck-border pt-8">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted mb-1">Local Phrase Deck</h3>
+            <p className="text-xs text-deck-muted mb-5">Browser-only progress from the original phrase deck.</p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              <StatCard title="Total Phrases" value={phraseStats.total} />
+              <StatCard title="Unique Words" value={phraseStats.unique} />
+              <StatCard title="Known Words" value={phraseStats.knownW} color="text-status-known" />
+              <StatCard title="Fluency" value={`${phraseStats.knownPercent}%`} />
+            </div>
+
+            <div className="bg-deck-surface border border-deck-border rounded-xl p-6">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-deck-muted mb-4">Vocabulary Distribution</h3>
+              <div className="w-full h-4 bg-deck-border rounded-full overflow-hidden flex mb-3">
+                <div style={{ width: `${localPct(phraseStats.knownW)}%` }} className="bg-status-known h-full" />
+                <div style={{ width: `${localPct(phraseStats.seenW)}%` }} className="bg-status-seen h-full" />
+                <div style={{ width: `${localPct(phraseStats.newW)}%` }} className="bg-status-new h-full" />
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 text-sm">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-known"></span> Know ({phraseStats.knownW})</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-seen"></span> Seen ({phraseStats.seenW})</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-status-new"></span> New ({phraseStats.newW})</span>
+                <span className="flex items-center gap-1 text-deck-muted"> Unmarked ({phraseStats.unique - phraseStats.knownW - phraseStats.seenW - phraseStats.newW})</span>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }
