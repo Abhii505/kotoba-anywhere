@@ -283,13 +283,14 @@ GET https://api.tatoeba.org/v1/sentences?q=食べる&lang=jpn&sort=relevance
 | JMdict | words, readings, senses, POS | **CC BY-SA 4.0** | Yes, with attribution + share-alike; update monthly; commercial allowed | 10.6 MB gz ✅ |
 | KANJIDIC2 | kanji readings, meanings, grade, frequency, radicals, SKIP | **CC BY-SA 4.0** (+ SKIP CC BY-SA) | Same | 1.49 MB gz ✅ |
 | Tatoeba | example sentences + translations | **CC BY 2.0 FR** (some CC0) | Yes with attribution; audio per-contributor | 3.4 MB bz2 JP ✅ |
+| OpenJLPT | N5–N1 vocabulary levels, joined on JMdict ID | **CC BY-SA 4.0** | Yes with attribution + share-alike | Built from Jonathan Waller's lists; 7,811 rows ✅ |
 | KanjiVG | stroke order | **CC BY-SA 3.0** | Yes with attribution | 21.6 MB zip ✅ |
 | Jisho | enrichment | inherits EDRDG/Tatoeba; JLPT from Jonathan Waller (unofficial); audio WaniKani | do not redistribute audio | unofficial API |
 | Jotoba | enrichment | app AGPL-3.0; data per its About page | check each upstream | API allowed “within a fair amount” |
 | JLPT official | — | **No official vocabulary lists** | — | Treat all JLPT tags as approximate/unofficial |
 | Pitch accent | Jotoba response | upstream not confirmed | verify before redistribution | enrichment only |
 
-**Action:** add an “About / Sources” screen and a persistent footer credit; include licence files; pin dataset versions; never claim copyright over EDRDG data.
+**Action:** add an “About / Sources” screen and a persistent footer credit; include licence files; pin dataset versions; never claim copyright over EDRDG or OpenJLPT data.
 
 ---
 
@@ -392,7 +393,7 @@ Add `npm run test`, `npm run typecheck`, `pytest`, and a lint gate; enable `stri
 
 **Phase 6 — Sentence Laboratory**: ingest Tatoeba; tokenize; furigana; word links; extract vocab. Reuse: token UI. Acceptance: sentence breakdown with dictionary links. Complexity: High. **Done** (`afd3b45`).
 
-**Phase 7 — JLPT Dashboard**: N5–N1 stats, streaks, accuracy, weak categories. Reuse: `StatCard`. Acceptance: figures reconcile with review logs. Complexity: Medium.
+**Phase 7 — JLPT Dashboard**: N5–N1 stats, streaks, accuracy, weak categories. Reuse: `StatCard`. Acceptance: figures reconcile with review logs. Complexity: Medium. **Done** (`ea23ad3`) with OpenJLPT labels and `/api/stats/summary` + `/api/stats/jlpt`.
 
 **Phase 8 — External integrations**: Jisho/Jotoba adapters behind the provider interface, cache/limits; plan browser companion. Acceptance: adapters can be disabled with zero core impact. Complexity: Medium.
 

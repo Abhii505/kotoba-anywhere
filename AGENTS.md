@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`, docs `3354c58`/`5925393`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. The N5 Practice Tests side track (JTest4You importer, `/api/practice/*`, N5 Tests UI, 126 imported tests) is committed as `f386e0f` and pushed. **Phase 6 (Sentence Laboratory) is committed and pushed as `afd3b45`:** Tatoeba importer, Sudachi tokenizer with furigana/dictionary links, `/api/sentences/*`, migration `0005_sentence_lab`, Sentence Lab UI, 47 tests, lint/build green, 5,000 Japanese sentences imported. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
+- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`, docs `3354c58`/`5925393`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. The N5 Practice Tests side track (JTest4You importer, `/api/practice/*`, N5 Tests UI, 126 imported tests) is committed as `f386e0f` and pushed. **Phase 6 (Sentence Laboratory) is committed and pushed as `afd3b45`:** Tatoeba importer, Sudachi tokenizer with furigana/dictionary links, `/api/sentences/*`, migration `0005_sentence_lab`, Sentence Lab UI, 47 tests, lint/build green, 5,000 Japanese sentences imported. **Phase 7 (JLPT Dashboard) is committed and pushed as `ea23ad3`:** OpenJLPT N5–N1 labels (7,687 entries), `ingest-jlpt` CLI, `/api/stats/summary` + `/api/stats/jlpt`, dashboard UI, 52 tests, lint/build green. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -21,12 +21,12 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 ## Hard rules
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
-- **Phases 1A–6 are approved.** Do not start Phase 7 or later without explicit approval.
-- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`), the N5 side track (`f386e0f`), and Phase 6 (`afd3b45`) are committed and pushed. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- **Phases 1A–6 are approved; Phase 7 was explicitly approved for this work.** Do not start Phase 8 or later without explicit approval.
+- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`), the N5 side track (`f386e0f`), Phase 6 (`afd3b45`), and Phase 7 (`ea23ad3`) are committed and pushed. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
 - **Update durable docs after every commit/push without asking.** Keep `docs/SESSION_STATE.md`, `AGENTS.md`, and status lines in `README.md`/`docs/KOTOBA_EVERYWHERE.md` current, then commit and push the doc update automatically.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
-- **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0. Add attribution ("About / Sources") and keep datasets updated.
+- **Respect licences:** EDRDG CC BY-SA 4.0, Tatoeba CC BY 2.0 FR, KanjiVG CC BY-SA 3.0, OpenJLPT CC BY-SA 4.0. Add attribution ("About / Sources") and keep datasets updated.
 - **Use the reverse-api-engineer skill** for API research; never claim research you did not run.
 - **Keep the existing identity:** dark `deck.*` palette, `font-jp`, and reusable components (`SidebarBtn`, `Flashcard`, `InteractiveWord`, `StatusBtn`, `StatCard`).
 - **No AI/cloud/paid services** for core features. Runs comfortably on a normal Windows laptop.
@@ -53,7 +53,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 - Working copy: `E:\trying apis\KOTOBA DECK\kotoba-deck`
 - Duplicate (byte-identical at audit): `E:\Bots\KOTOBA DECK\kotoba-deck` — keep one, archive the other
 - Backend: `backend/` (FastAPI + SQLAlchemy + Alembic + SQLite); DB `backend/data/kotoba.db` (~279 MB, ignored)
-- Datasets: `backend/data/JMdict_e.gz`, `kanjidic2.xml.gz`, `kanjivg-all.zip` (ignored); extracted SVGs in `backend/data/kanjivg/` (ignored); Tatoeba `jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `jpn-eng_links.tsv.bz2` in `backend/data/tatoeba/` (ignored)
+- Datasets: `backend/data/JMdict_e.gz`, `kanjidic2.xml.gz`, `kanjivg-all.zip` (ignored); extracted SVGs in `backend/data/kanjivg/` (ignored); Tatoeba `jpn_sentences.tsv.bz2`, `eng_sentences.tsv.bz2`, `jpn-eng_links.tsv.bz2` in `backend/data/tatoeba/` (ignored); OpenJLPT `n5.json`–`n1.json` in `backend/data/openjlpt/` (ignored)
 - Sentence tokenization: SudachiPy `0.7.0` + `sudachidict_core` `20261015` installed in `backend/.venv`; declared in `backend/requirements.txt`
 
 ## Commands
@@ -62,7 +62,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
 npm run dev                 # frontend on localhost:5173
 npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
-npm run backend:test        # pytest (47 tests)
+npm run backend:test        # pytest (52 tests)
 npm run lint
 npm run build
 
@@ -75,6 +75,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m app.cli link-kanji-words
 .\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
 .\.venv\Scripts\python.exe -m app.cli ingest-tatoeba --limit 5000 --replace
+.\.venv\Scripts\python.exe -m app.cli ingest-jlpt --path data\openjlpt --replace
 
 # rae preflight (no browser, no cost)
 reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
@@ -82,4 +83,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Phase 6 is committed and pushed as `afd3b45`; manual browser review is pending. Do not start Phase 7 without explicit approval.
+See `docs/SESSION_STATE.md` → **Next action**. Phase 7 is committed and pushed as `ea23ad3`; manual browser review is pending. Do not start Phase 8 without explicit approval.

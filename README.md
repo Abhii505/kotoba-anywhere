@@ -3,7 +3,7 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`). N5 Practice Tests (126 JTest4You tests) are committed as `f386e0f`. Phase 6 (Sentence Laboratory: Tatoeba, Sudachi, `/api/sentences/*`, Sentence Lab UI) is committed as `afd3b45`.
+> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`). N5 Practice Tests (126 JTest4You tests) are committed as `f386e0f`. Phase 6 (Sentence Laboratory: Tatoeba, Sudachi, `/api/sentences/*`, Sentence Lab UI) is committed as `afd3b45`. Phase 7 (JLPT Dashboard: OpenJLPT labels, `/api/stats/*`, dashboard UI) is committed as `ea23ad3`.
 
 ## Run locally
 
@@ -29,6 +29,11 @@ uv pip install --python '.venv\Scripts\python.exe' -r requirements-dev.txt
 
 # Optional: Tatoeba sentence lab (CC BY 2.0 FR; files in backend/data/tatoeba/)
 .\.venv\Scripts\python.exe -m app.cli ingest-tatoeba --limit 5000 --replace
+
+# Optional: JLPT levels (OpenJLPT CC BY-SA 4.0; n5.json-n1.json in backend/data/openjlpt/)
+$dir = 'data\openjlpt'; New-Item -ItemType Directory -Force $dir | Out-Null
+foreach ($level in 'n5','n4','n3','n2','n1') { Invoke-WebRequest "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/vocab/$level.json" -OutFile "$dir\$level.json" }
+.\.venv\Scripts\python.exe -m app.cli ingest-jlpt --path data\openjlpt --replace
 Set-Location ..
 
 # Terminal 1: API
