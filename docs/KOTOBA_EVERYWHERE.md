@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–6 implemented, committed, and pushed. N5 Practice Tests side track committed as `f386e0f`; Phase 6 Sentence Laboratory committed as `afd3b45`; see `SESSION_STATE.md` for the live halt point |
-| **Date** | 2026-11-28 (audit); updated 2026-12-02 |
+| **Status** | Phases 1A–7 implemented, committed, and pushed. Phase 8 External Enrichment code is committed as `05a433f`; docs sync follows. See `SESSION_STATE.md` for the live halt point. |
+| **Date** | 2026-11-28 (audit); updated 2026-12-03 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | Phase 6 code at `afd3b45`; docs synced at `947eec2` |
+| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs sync follows |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.
@@ -210,7 +210,10 @@ Rationale: SQLite `unicode61` does not segment CJK, so pre-tokenize with Sudachi
 | GET | `/api/reviews/queue?limit=` | Due cards |
 | POST | `/api/reviews/{card_id}` | Rate `again/hard/good/easy` |
 | GET | `/api/stats/summary`, `/api/stats/jlpt` | Dashboard |
-| GET | `/api/providers` | Adapter status (enabled, cached, last error) |
+| GET | `/api/providers` | Adapter status (enabled, capabilities, cache count, last fetch) |
+| GET | `/api/providers/word?q=&provider=&limit=&cache=` | Optional Jotoba/Jisho word enrichment |
+| GET | `/api/providers/kanji/{literal}?provider=&cache=` | Optional Jotoba kanji enrichment |
+| DELETE | `/api/providers/cache?provider=` | Clear cached provider responses |
 
 Rules: JSON only; pagination everywhere; `Cache-Control` on dataset reads; errors `{code, message, detail}`; CORS restricted to local dev origin; bind `127.0.0.1`.
 
@@ -395,7 +398,7 @@ Add `npm run test`, `npm run typecheck`, `pytest`, and a lint gate; enable `stri
 
 **Phase 7 — JLPT Dashboard**: N5–N1 stats, streaks, accuracy, weak categories. Reuse: `StatCard`. Acceptance: figures reconcile with review logs. Complexity: Medium. **Done** (`ea23ad3`) with OpenJLPT labels and `/api/stats/summary` + `/api/stats/jlpt`.
 
-**Phase 8 — External integrations**: Jisho/Jotoba adapters behind the provider interface, cache/limits; plan browser companion. Acceptance: adapters can be disabled with zero core impact. Complexity: Medium.
+**Phase 8 — External integrations**: Jisho/Jotoba adapters behind the provider interface, cache/limits; plan browser companion. Acceptance: adapters can be disabled with zero core impact. Complexity: Medium. **Done and committed as `05a433f`** with `/api/providers/*`, TTL cache, Jotoba word/kanji + Jisho word adapters, opt-in enrichment UI, and `0006_provider_cache`.
 
 ---
 

@@ -1,0 +1,2482 @@
+================================================================================
+KOTOBA EVERYWHERE / KOTOBA DECK
+COMPLETE PROJECT REPORT
+================================================================================
+
+Generated:       2026-12-03
+Repository:      E:\trying apis\KOTOBA DECK\kotoba-deck
+Remote:          https://github.com/Abhii505/kotoba-anywhere
+Branch:          master
+HEAD at writing: 9fda662  docs: sync phase 7 jlpt dashboard status (pre-Phase 8)
+Latest feature:  ea23ad3  feat: implement phase 7 jlpt dashboard
+Author identity: Abhii505 <195654307+Abhii505@users.noreply.github.com>
+Working tree:    Phase 8 code committed as 05a433f; docs/report sync follows
+Report status:   Phase 7 snapshot; Phase 8 addendum at the end supersedes stale claims.
+
+IMPORTANT UPDATE (same day): Phase 8 was implemented after the main body of
+this report was written. Fresh-database migrations are now fixed and covered by
+a test, Phase 8 provider enrichment is committed as 05a433f, and the suite is
+now 60 tests. The main body remains a useful Phase 7 snapshot, but where it says
+fresh init is broken, Phase 8 is not built, or the suite is 52 tests, read the
+"PHASE 8 ADDENDUM" at the end as the current truth.
+
+This document is intentionally written as a standalone handoff. A reader should
+be able to understand what the project is, how it works, what is actually
+implemented, how to run it, what data it uses, what is broken or incomplete, and
+what the next engineering phase should be without needing another document.
+
+--------------------------------------------------------------------------------
+CONTENTS
+--------------------------------------------------------------------------------
+
+ 1. Executive summary
+ 2. What the product is
+ 3. Feature inventory and functional status
+ 4. Quick start
+ 5. System architecture
+ 6. Repository map
+ 7. Frontend deep dive
+ 8. Backend deep dive
+ 9. API reference
+10. Database schema
+11. Data sources, imports, and licensing
+12. Test and quality status
+13. Verified live-database state
+14. Known defects, limitations, and technical debt
+15. Security and privacy
+16. Operations runbook
+17. Phase history
+18. Recommended Phase 8 and roadmap
+19. File-by-file appendix
+20. Glossary
+21. Verification commands
+22. Bottom line
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+
+Kotoba Everywhere is a local-first Japanese learning application evolved from an
+earlier project called Kotoba Deck. It combines:
+
+  - a Japanese phrase deck with per-word learning statuses,
+  - a local JMdict dictionary with Japanese, English, and romaji search,
+  - a kanji explorer backed by KANJIDIC2 and KanjiVG,
+  - a Vocabulary Vault with collections, tags, notes, and favourites,
+  - a deterministic SM-2 flashcard/SRS system,
+  - 126 imported JLPT N5 practice tests from JTest4You,
+  - a Tatoeba-based Sentence Laboratory with Sudachi tokenization,
+    furigana, dictionary links, translations, and one-click vocabulary
+    extraction,
+  - a JLPT Dashboard using OpenJLPT vocabulary labels and live study data.
+
+The application is split into two processes:
+
+  - Frontend: React 19 + TypeScript + Vite + Tailwind CSS, served by Vite on
+    port 5173.
+  - Backend: Python FastAPI + SQLAlchemy 2 + Alembic + SQLite, served by
+    Uvicorn on 127.0.0.1:8000.
+
+The frontend calls the backend through the Vite development proxy at /api. The
+database is a local SQLite file at backend/data/kotoba.db. The real database is
+about 279 MB and is deliberately excluded from Git. Dictionary, kanji,
+sentence, practice, and JLPT data are imported from source files that are also
+excluded from Git and must be downloaded or generated locally.
+
+Current milestone status:
+
+  Phase 1A  backend foundation and JMdict dictionary       committed 6ab5b48
+  Phase 2   universal dictionary and romaji search         committed 828e531
+  Phase 3   kanji explorer                                 committed 1fec8f5
+  Phase 4   vocabulary vault                               committed 90a6fd7
+  Phase 5   flashcards and SM-2 SRS                        committed d531a53
+  Side track N5 practice tests                             committed f386e0f
+  Phase 6   sentence laboratory                            committed afd3b45
+  Phase 7   JLPT dashboard                                 committed ea23ad3
+  Phase 7 docs sync                                        committed 9fda662
+  Phase 8   external enrichment                            committed 05a433f
+
+The latest documented verification state is:
+
+  - 60 backend tests pass (52 before Phase 8 + 1 migration + 7 provider tests),
+  - npm run lint passes,
+  - npm run build passes,
+  - fresh database init succeeds through 0006_provider_cache,
+  - the real database contains 219,294 dictionary entries and 7,687
+    OpenJLPT-labeled entries,
+  - the real database contains 126 practice tests but zero user vocabulary,
+    cards, reviews, or practice attempts.
+
+UPDATE: THE FRESH-MIGRATION DEFECT DESCRIBED IN THE ORIGINAL DRAFT IS FIXED.
+
+  The original report found that a fresh database failed during migration
+  0005_sentence_lab with "duplicate column name: pos", because 0001_initial
+  creates current ORM metadata while 0005 blindly re-added that column.
+
+  The fix guards the 0005 add/drop, adds 0006_provider_cache, and adds a test
+  that upgrades an empty database to head. Real and fresh databases now reach
+  0006_provider_cache successfully.
+
+The product is therefore best described as: a working local development build
+with substantial features and a populated developer database. The remaining
+release-readiness gaps are packaging, real user-study validation, and manual
+browser review of the new opt-in enrichment panels.
+
+--------------------------------------------------------------------------------
+2. WHAT THE PRODUCT IS
+--------------------------------------------------------------------------------
+
+2.1 Product idea
+
+Kotoba Everywhere is intended to be a Japanese study environment that lives on
+the learner's machine rather than in a paid cloud service. The central idea is
+that language data should be local, fast, searchable, and reusable across every
+study surface.
+
+The learner should be able to:
+
+  - encounter a Japanese word or sentence,
+  - look it up in a local dictionary,
+  - inspect the kanji used by the word,
+  - save the word to a personal vault,
+  - organise the vault with collections and tags,
+  - turn saved words into spaced-repetition cards,
+  - read real sentences with furigana and dictionary links,
+  - extract useful words directly from sentences,
+  - practise JLPT-style questions,
+  - see progress by JLPT level and category.
+
+2.2 Design principles
+
+  - Local-first: core functionality must work without external APIs.
+  - Free and open data: JMdict, KANJIDIC2, KanjiVG, Tatoeba, and OpenJLPT.
+  - Optional enrichment: external providers such as Jisho or Jotoba may add
+    data, but must never be required for core study.
+  - Deterministic study logic: SM-2 scheduling is implemented in code and is
+    testable.
+  - Preserve user data: the old localStorage data is not destroyed; an explicit
+    import path exists.
+  - One phase at a time: the project follows a numbered roadmap.
+
+2.3 Non-goals in the current build
+
+  - No account system, login, or multi-user server deployment.
+  - No paid AI, cloud, or subscription dependency.
+  - No official JLPT affiliation. JLPT levels are community approximations.
+  - No guarantee that every imported third-party media URL will work forever.
+  - No mobile app, browser extension, or cross-device sync yet.
+  - No production deployment packaging yet.
+
+--------------------------------------------------------------------------------
+3. FEATURE INVENTORY AND FUNCTIONAL STATUS
+--------------------------------------------------------------------------------
+
+Status labels used below:
+
+  WORKING       implemented and exercised against the real developer database
+  CONDITIONAL   implemented but depends on data import, network, or manual action
+  PARTIAL       implemented for one subset or has known gaps
+  NOT BUILT     planned or scaffolded only
+
+3.1 Phrase deck and local study
+
+  WORKING / CONDITIONAL
+
+  - src/data.ts contains 73 static phrase records with Japanese, romaji, and
+    English fields.
+  - The phrase deck can filter by all/new/seen/known.
+  - Per-word status buttons update state and persist through the backend.
+  - localStorage is still used as a cache/fallback for phrase statuses.
+  - The old browser backup export/import flow remains.
+  - Legacy browser progress is not imported automatically. The Vault has an
+    explicit "Browser progress" import button.
+
+3.2 Local dictionary
+
+  WORKING / CONDITIONAL on JMdict import
+
+  - Japanese text search.
+  - English gloss search.
+  - Romaji-to-kana search for common Hepburn/Kunrei input.
+  - Result cards with headword, readings, meanings, part of speech, and common
+    rank.
+  - Detail panel with numbered senses, POS tags, miscellaneous tags,
+    cross-references, and JLPT label.
+  - FTS5 trigram index for forms and unicode61 index for glosses.
+
+3.3 Kanji explorer
+
+  WORKING / CONDITIONAL on KANJIDIC2 and KanjiVG imports
+
+  - One-character lookup.
+  - Quick-pick examples.
+  - Stroke-count and fact display.
+  - Stroke diagram SVG served from local cache.
+  - On, kun, and nanori readings.
+  - Component breakdown with radical/part/original kinds.
+  - Linked vocabulary from the dictionary.
+  - KANJIDIC2 and KanjiVG attribution.
+  - Real data: 13,108 kanji, 37,532 components, 505,645 word-kanji links,
+    6,431 base KanjiVG SVGs.
+
+3.4 Vocabulary Vault
+
+  WORKING
+
+  - Add words manually or from dictionary/sentence extraction.
+  - Upsert by surface without erasing supplied fields.
+  - Learning states: new, seen, known.
+  - Favourite flag.
+  - Notes.
+  - Collections with names and optional colours.
+  - Tags.
+  - Filters by state, favourite, collection, tag, text, limit, offset.
+  - Versioned v3 export/import with collection metadata and per-item
+    collection/tag names.
+  - Legacy v2-shaped import accepted.
+  - Reset progress endpoint.
+  - Add recall, recognition, or production cards from a vault word.
+
+3.5 Flashcards and SRS
+
+  WORKING
+
+  - Deterministic SM-2 style scheduler.
+  - Ratings 1-4 map to quality 1/3/4/5.
+  - Failed reviews reset repetitions, increment lapses, and reschedule after
+    10 minutes.
+  - Successful intervals: 1 day, 6 days, then a growing interval based on ease.
+  - Ease is adjusted per quality and floored at 1.3.
+  - Due queue, card list, review history, and settings.
+  - Daily target setting.
+  - Cards can be created manually or generated from vault items.
+  - Unique (vocab_item_id, format) index prevents duplicate card formats.
+  - The real database currently has no user cards or reviews because no study
+    data has been entered yet.
+
+3.6 N5 practice tests
+
+  WORKING / PARTIAL
+
+  - JTest4You WordPress REST API importer.
+  - 126 N5 tests imported: grammar 26, vocabulary 24, kanji 19, listening 43,
+    reading 14.
+  - Categories, question blocks, radio options, answer keys, explanations,
+    audio/image URLs, reading fallbacks, and new-word lists.
+  - Test list with attempts and best score.
+  - Detail endpoint hides answers before submission.
+  - Submit endpoint scores answers, records an attempt, and returns per-question
+    feedback.
+  - UI links every test back to its original page.
+  - Media remains remote and is not copied into the repository.
+  - Only N5 is imported. N4-N1 practice tests are not implemented or imported.
+
+3.7 Sentence Laboratory
+
+  WORKING / PARTIAL on data volume
+
+  - Tatoeba Japanese/English sentence and link exports.
+  - SudachiPy SplitMode.C tokenization.
+  - Tokens store surface, lemma, reading, POS, and optional dictionary entry.
+  - Content-word extraction avoids particles, auxiliaries, punctuation, and
+    whitespace.
+  - POS-aware dictionary linking.
+  - Search over Japanese text, English translations, token surfaces, and lemmas.
+  - Random sentence browsing.
+  - Sentence detail with tokens, readings, dictionary entries, and translations.
+  - One-click extraction of content words into the Vault.
+  - Tatoeba attribution is shown.
+  - Real database contains 5,000 Japanese sentences, 5,659 English translations,
+    74,174 tokens, and 5,737 links.
+  - The importer supports the full export with --limit 0, but only the 5,000
+    sentence sample is currently loaded.
+
+3.8 JLPT Dashboard
+
+  WORKING / CONDITIONAL on user data
+
+  - OpenJLPT vocabulary levels mapped to JMdict ent_seq.
+  - 7,811 raw rows, 11 missing jmdict_id, 7,687 unique labeled entries.
+  - Duplicate IDs across levels use the easiest level: N5 > N4 > N3 > N2 > N1.
+  - Real labels: N5 669, N4 626, N3 1,628, N2 1,726, N1 3,038.
+  - Summary endpoint: vocab states, cards/due, all-time accuracy, today, streak,
+    practice totals, 30-day activity, labeled/unlabeled counts.
+  - JLPT endpoint: per-level dictionary/vocab/card/review/practice stats and
+    category accuracy.
+  - Dashboard UI: summary cards, N5-N1 progress rows, weak categories, 30-day
+    activity chart, and legacy local phrase stats.
+  - Because the real database has no user vocab, cards, reviews, or attempts,
+    live study metrics currently render as zero. The UI can display them once
+    study data exists.
+
+3.9 External enrichment providers
+
+  NOT BUILT
+
+  - The schema already has a provider_cache table.
+  - The docs contain verified research for Jisho and Jotoba.
+  - No provider interface, adapter, rate limiter, TTL cache service, or UI is
+    implemented yet.
+  - This is the intended Phase 8 work.
+
+3.10 Browser companion / cross-device features
+
+  NOT BUILT
+
+  - No browser extension.
+  - No mobile client.
+  - No sync server.
+  - No user accounts.
+
+--------------------------------------------------------------------------------
+4. QUICK START
+--------------------------------------------------------------------------------
+
+4.1 Prerequisites
+
+  - Windows development environment is assumed by the existing documentation.
+  - Node.js 22.x.
+  - Python 3.12 for the backend virtual environment.
+    The machine's default Python may be 3.14; the project intentionally uses a
+    3.12 interpreter at E:\PYTHON\python.exe via uv.
+  - uv for Python environment and package installation.
+  - Internet access to download datasets and optionally JTest4You tests.
+  - About 300 MB or more of free space for the SQLite database and data files.
+
+4.2 Repository setup
+
+  Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
+
+  Frontend dependencies:
+
+      npm install
+
+  Backend environment:
+
+      Set-Location backend
+      uv venv --python 'E:\PYTHON\python.exe' .venv
+      uv pip install --python '.venv\Scripts\python.exe' -r requirements-dev.txt
+      Set-Location ..
+
+4.3 Data files
+
+  Place these in backend/data/ as needed:
+
+      JMdict_e.gz
+      kanjidic2.xml.gz
+      kanjivg-all.zip
+      tatoeba/jpn_sentences.tsv.bz2
+      tatoeba/eng_sentences.tsv.bz2
+      tatoeba/jpn-eng_links.tsv.bz2
+      openjlpt/n5.json ... n1.json
+
+  All of these are git-ignored. They are source data, not source code.
+
+4.4 Create and populate the database
+
+  WARNING: the fresh-database migration chain currently fails at 0005. Until
+  that is fixed, only an existing compatible database or a database created
+  from current Base.metadata can be used. See section 14.1.
+
+  Intended commands, from backend/:
+
+      .\.venv\Scripts\python.exe -m app.cli init-db
+      .\.venv\Scripts\python.exe -m app.cli ingest-jmdict --path data\JMdict_e.gz
+      .\.venv\Scripts\python.exe -m app.cli ingest-kanjidic
+      .\.venv\Scripts\python.exe -m app.cli ingest-kanjivg
+      .\.venv\Scripts\python.exe -m app.cli link-kanji-words
+      .\.venv\Scripts\python.exe -m app.cli import-jtest4you-n5
+      .\.venv\Scripts\python.exe -m app.cli ingest-tatoeba --limit 5000 --replace
+      .\.venv\Scripts\python.exe -m app.cli ingest-jlpt --path data\openjlpt --replace
+
+4.5 Run the application
+
+  From the repository root, use two terminals.
+
+  Terminal 1, API:
+
+      npm run backend
+
+  This runs:
+
+      backend\.venv\Scripts\python.exe -m uvicorn app.main:app
+        --reload --port 8000 --app-dir backend
+
+  Terminal 2, UI:
+
+      npm run dev
+
+  Vite serves the UI at http://localhost:5173 and proxies /api to
+  http://127.0.0.1:8000.
+
+  Interactive API documentation is available while the backend is running at:
+
+      http://127.0.0.1:8000/docs
+
+4.6 Quality commands
+
+  From the repository root:
+
+      npm run backend:test
+      npm run lint
+      npm run build
+
+  Current expected results:
+
+      52 passed
+      ESLint clean
+      TypeScript build and Vite production build succeed
+
+--------------------------------------------------------------------------------
+5. SYSTEM ARCHITECTURE
+--------------------------------------------------------------------------------
+
+5.1 Runtime topology
+
+  +-----------------------------+
+  | Browser                     |
+  | http://localhost:5173       |
+  |                             |
+  | React 19 + TypeScript       |
+  | App.tsx views and state     |
+  | localStorage cache/fallback |
+  +-------------+---------------+
+                |
+                | fetch('/api/...')
+                | Vite dev proxy
+                v
+  +-----------------------------+
+  | FastAPI                     |
+  | http://127.0.0.1:8000       |
+  |                             |
+  | 9 routers, 43 endpoints     |
+  | SQLAlchemy 2 sessions       |
+  | Pydantic v2 schemas         |
+  | Ingestion services          |
+  +-------------+---------------+
+                |
+                | sqlite3 / SQLAlchemy
+                v
+  +-----------------------------+
+  | SQLite                      |
+  | backend/data/kotoba.db      |
+  |                             |
+  | 21 ORM tables               |
+  | 2 FTS5 virtual tables       |
+  | WAL mode                    |
+  | foreign keys enabled        |
+  +-----------------------------+
+
+5.2 Request flow examples
+
+  Dictionary search:
+
+    DictionaryView
+      -> GET /api/dict/search?q=...
+      -> search service normalizes query and derives romaji candidates
+      -> FTS5 and indexed SQL queries
+      -> JSON result list
+      -> DictionaryDetail
+      -> GET /api/dict/entries/{id}
+      -> full forms, senses, glosses, tags, JLPT level
+
+  Sentence flow:
+
+    SentenceLabView
+      -> GET /api/sentences?q=... or random
+      -> sentence search across text and token metadata
+      -> GET /api/sentences/{id}
+      -> tokens, readings, linked dictionary entries, translations
+      -> POST /api/sentences/{id}/extract
+      -> vault items created from content tokens
+
+  Practice flow:
+
+    PracticeView
+      -> GET /api/practice/tests
+      -> GET /api/practice/tests/{id}       answers stripped
+      -> user selects answers
+      -> POST /api/practice/tests/{id}/submit
+      -> attempt stored, score and feedback returned
+
+  Flashcard flow:
+
+    FlashcardsView
+      -> GET /api/srs/queue
+      -> user reveals and rates
+      -> POST /api/srs/cards/{id}/review
+      -> scheduler updates ease, interval, reps, lapses, due_at
+      -> GET /api/srs/stats and /api/srs/reviews refresh UI
+
+  Dashboard flow:
+
+    StatsView
+      -> GET /api/stats/summary
+      -> GET /api/stats/jlpt
+      -> aggregate vocab, cards, reviews, attempts, 30-day activity
+      -> render summary cards, level rows, weak categories, chart
+
+5.3 Storage model
+
+  - SQLite is the durable source for dictionary, kanji, sentences, practice
+    tests, vault items, cards, reviews, and settings.
+  - localStorage remains a frontend cache/fallback, especially for the original
+    phrase deck and dictionary response cache.
+  - The database is not in Git.
+  - The source datasets are not in Git.
+  - The frontend and backend are separate processes; there is no server-side
+    rendering.
+
+5.4 Local-first guarantees and limits
+
+  Guaranteed by design:
+
+  - Dictionary, kanji, sentence, practice, SRS, vault, and dashboard features
+    read from local SQLite.
+  - No external API is required for the core study loop.
+  - No paid service is used.
+
+  Not guaranteed:
+
+  - JTest4You audio/image URLs are remote.
+  - Fresh data setup requires downloads.
+  - Browser data and the backend database are two separate stores unless the
+    user explicitly imports browser progress.
+
+5.5 Configuration
+
+  Backend database selection:
+
+      KOTOBA_DB environment variable
+      default: backend/data/kotoba.db
+
+  Alembic URL in backend/alembic.ini is a default only; the CLI overrides it
+  using the resolved database URL.
+
+  SQLite pragmas on every connection:
+
+      PRAGMA foreign_keys=ON
+      PRAGMA journal_mode=WAL
+      PRAGMA synchronous=NORMAL
+
+  FastAPI CORS allows only:
+
+      http://localhost:5173
+      http://127.0.0.1:5173
+
+5.6 What is absent from the architecture
+
+  - No authentication or authorisation.
+  - No background job queue.
+  - No production web server configuration.
+  - No container image.
+  - No CI workflow.
+  - No database server; SQLite only.
+  - No API versioning layer.
+  - No frontend router or deep-linkable view URLs.
+  - No server-side cache beyond SQLite provider_cache, which is currently
+    unused.
+
+--------------------------------------------------------------------------------
+6. REPOSITORY MAP
+--------------------------------------------------------------------------------
+
+6.1 Top level
+
+  .gitignore                 Ignore logs, node_modules, dist, venv, DB, data
+  AGENTS.md                  Project rules, verified research, commands
+  README.md                  Product intro, setup, run, phase status
+  PROJECT_REPORT.txt         This report
+
+  backend/                   FastAPI backend and ingestion tooling
+  docs/                      Architecture and session handoff documents
+  public/                    Static public assets
+  src/                       React frontend
+  index.html                 Vite HTML entry
+  package.json               Frontend scripts and dependencies
+  package-lock.json          NPM lockfile
+  vite.config.ts             Vite config with /api proxy
+  eslint.config.js           ESLint configuration
+  postcss.config.js          PostCSS config
+  tailwind.config.js         Tailwind config
+  tsconfig.json              TypeScript project references
+  tsconfig.app.json          App TypeScript config
+  tsconfig.node.json         Node-side TypeScript config
+
+6.2 Backend tree
+
+  backend/README.md
+  backend/alembic.ini
+  backend/pytest.ini
+  backend/requirements.txt
+  backend/requirements-dev.txt
+
+  backend/app/__init__.py
+  backend/app/main.py
+  backend/app/db.py
+  backend/app/models.py
+  backend/app/schemas.py
+  backend/app/cli.py
+
+  backend/app/routers/
+    __init__.py
+    collections.py
+    dictionary.py
+    kanji.py
+    practice.py
+    sentences.py
+    srs.py
+    stats.py
+    tags.py
+    vocab.py
+
+  backend/app/services/
+    __init__.py
+    ingest_jlpt.py
+    ingest_jmdict.py
+    ingest_jtest4you.py
+    ingest_kanji.py
+    ingest_tatoeba.py
+    normalize.py
+    romaji.py
+    search.py
+    srs.py
+    tokenize.py
+    vocab.py
+
+  backend/migrations/
+    env.py
+    script.py.mako
+    versions/0001_initial.py
+    versions/0002_vocab_vault.py
+    versions/0003_srs_cards.py
+    versions/0004_practice_tests.py
+    versions/0005_sentence_lab.py
+
+  backend/tests/
+    conftest.py
+    test_jlpt_import.py
+    test_kanji.py
+    test_normalize.py
+    test_practice_api.py
+    test_practice_import.py
+    test_romaji.py
+    test_search.py
+    test_sentences.py
+    test_srs_api.py
+    test_srs_schedule.py
+    test_stats.py
+    test_vocab_import.py
+    test_vocab_vault.py
+
+6.3 Frontend tree
+
+  src/main.tsx              React root
+  src/App.tsx               Main application, 3,265 lines
+  src/data.ts               Static phrases, 82 lines
+  src/index.css             Tailwind and global CSS, 35 lines
+  src/App.css               Legacy/unused CSS
+  src/report.html           Legacy/unused report page
+  src/assets/hero.png       Legacy/unused image
+  src/assets/react.svg      Legacy/unused image
+  src/assets/vite.svg       Legacy/unused image
+  public/favicon.svg        Favicon
+  public/icons.svg          Unused icon sprite
+
+6.4 Documentation
+
+  docs/KOTOBA_EVERYWHERE.md  Architecture, research, schema, roadmap
+  docs/SESSION_STATE.md      Live halt point, phase history, next action
+
+  Note: docs/KOTOBA_EVERYWHERE.md's header status row still says Phases 1A-6
+  and the Git row still references Phase 6, even though the body and
+  SESSION_STATE.md have Phase 7 content. This is documentation drift.
+
+--------------------------------------------------------------------------------
+7. FRONTEND DEEP DIVE
+--------------------------------------------------------------------------------
+
+7.1 Stack and dependencies
+
+  Runtime dependencies:
+
+    react 19.2.8
+    react-dom 19.2.8
+    lucide-react 1.46.0
+
+  Development dependencies include:
+
+    vite 8.3.0
+    typescript 6.0.2
+    eslint 10.10.0
+    @vitejs/plugin-react 6.1.1
+    tailwindcss 3.4.19
+    postcss 8.5.28
+    autoprefixer 10.6.1
+    typescript-eslint 8.69.0
+    eslint-plugin-react-hooks 7.1.1
+    eslint-plugin-react-refresh 0.5.6
+
+  Scripts:
+
+    dev            vite
+    backend        uvicorn with app.main:app
+    backend:test   pytest backend -q
+    build          tsc -b && vite build
+    lint           eslint .
+    preview        vite preview
+
+7.2 Entry point
+
+  index.html loads src/main.tsx.
+  src/main.tsx creates a React root and renders <App /> in StrictMode.
+  src/index.css imports Tailwind and sets global styling.
+
+7.3 View model
+
+  type ViewMode =
+    'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' |
+    'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice' |
+    'sentences'
+
+  Sidebar destinations include:
+
+    Phrase deck and filters
+    Study
+    Dictionary / Search
+    Kanji
+    Sentences
+    Vocabulary Vault
+    Flashcards
+    N5 Tests
+    JLPT Dashboard / Stats
+
+  There is no URL router. The active view is React state only. Refreshing the
+  page returns to the default view.
+
+7.4 Main frontend functions and components in src/App.tsx
+
+  readStored
+    Reads and validates persisted browser state.
+
+  apiRequest
+    Small typed fetch wrapper for backend JSON requests. Handles errors and
+    likely attaches JSON content type when a body is present.
+
+  App
+    Owns the phrase deck, view mode, statuses, dictionary cache, mobile sidebar,
+    backup export/import, and top-level layout.
+
+  SidebarBtn
+    Reusable sidebar navigation button.
+
+  Flashcard
+    Flashcard presentation component.
+
+  InteractiveWord
+    Tokenised Japanese word with click/status interaction.
+
+  DictionaryPanel
+    Inline dictionary search panel.
+
+  headline
+    Helper for extracting a display headword.
+
+  DictionaryView
+    Standalone dictionary search view with debouncing and result cards.
+
+  DictionaryDetail
+    Full dictionary entry panel with senses, POS, tags, xrefs, JLPT.
+
+  KanjiView
+    Kanji lookup and quick picks.
+
+  KanjiDetail
+    Kanji facts, readings, components, linked vocabulary, attribution.
+
+  KanjiSvg
+    Displays the locally served KanjiVG SVG.
+
+  ReadingRow
+    Reading display helper for kanji readings.
+
+  StatusBtn
+    New/seen/known status control for words.
+
+  StudyMode
+    Phrase study/flashcard flow for the original phrase deck.
+
+  StatsView
+    JLPT Dashboard plus legacy local phrase statistics.
+
+  StatCard
+    Reusable dashboard summary card.
+
+  VaultView
+    Vocabulary Vault list, filters, collections, tags, import/export.
+
+  elapsedSince
+    Time-since helper for review history.
+
+  SentenceTokenSpan
+    Renders one token with ruby reading, click target, and linking state.
+
+  SentenceLabView
+    Sentence search/random, list, detail, token rendering, extraction.
+
+  PracticeView
+    N5 test list, filters, question rendering, answer selection, submit,
+    result feedback, retry, source links.
+
+  FlashcardsView
+    SRS queue, reveal/rate flow, stats, target, card generation.
+
+  VaultEditor
+    Detailed vault item editor with notes, state, favourite, collections, tags,
+    card creation, save, and delete.
+
+7.5 Frontend API usage
+
+  Dictionary:
+    GET /api/dict/search
+    GET /api/dict/entries/{id}
+
+  Kanji:
+    GET /api/kanji/{literal}
+    GET /api/kanji/{literal}/words
+    GET /api/kanji/{literal}/svg
+
+  Vault:
+    GET/POST/DELETE /api/vocab
+    GET/PATCH/DELETE /api/vocab/{id}
+    GET /api/vocab/export
+    POST /api/vocab/import
+    POST /api/vocab/import/legacy
+    GET/POST/PATCH/DELETE /api/collections
+    GET/POST/PATCH/DELETE /api/tags
+
+  SRS:
+    GET/PUT /api/srs/settings
+    GET /api/srs/stats
+    GET /api/srs/queue
+    GET/POST /api/srs/cards
+    POST /api/srs/cards/from-vault
+    GET/PATCH/DELETE /api/srs/cards/{id}
+    POST /api/srs/cards/{id}/review
+    GET /api/srs/reviews
+
+  Practice:
+    GET /api/practice/tests
+    GET /api/practice/tests/{id}
+    POST /api/practice/tests/{id}/submit
+
+  Sentences:
+    GET /api/sentences
+    GET /api/sentences/{id}
+    POST /api/sentences/{id}/extract
+
+  Stats:
+    GET /api/stats/summary
+    GET /api/stats/jlpt
+
+7.6 Browser state
+
+  Known localStorage keys:
+
+    kotoba_vocab
+    kotoba_dict_cache
+
+  Phrase status writes now also upsert to the backend. The browser cache remains
+  useful for fast first paint and for legacy data recovery.
+
+  Backup file:
+
+    kotoba_deck_backup.json
+
+  The backup format can contain vocabStatuses and dictCache. The Vault supports
+  explicit browser-progress import so this data is not silently lost.
+
+7.7 Styling and identity
+
+  - Dark "deck.*" palette.
+  - Tailwind utility classes.
+  - Japanese font class font-jp.
+  - Reusable visual components: SidebarBtn, Flashcard, InteractiveWord,
+    StatusBtn, StatCard.
+  - The brand identity is intentionally retained from the earlier Kotoba Deck.
+
+7.8 Frontend limitations
+
+  - App.tsx is a 3,265-line monolith containing every view, component, API
+    call, tokenizer, and localStorage helper.
+  - No component library split, no route-level code splitting.
+  - No frontend unit or integration test suite.
+  - No E2E browser automation.
+  - No error boundary or global toast system beyond local view error states.
+  - No offline PWA/service worker.
+  - Dead files remain: src/App.css, src/report.html, unused src/assets files,
+    public/icons.svg.
+
+--------------------------------------------------------------------------------
+8. BACKEND DEEP DIVE
+--------------------------------------------------------------------------------
+
+8.1 Stack
+
+  FastAPI >=0.115,<1
+  Uvicorn[standard] >=0.30,<1
+  SQLAlchemy >=2.0,<2.1
+  Alembic >=1.13,<2
+  Pydantic >=2.8,<3
+  lxml >=5.2,<7
+  SudachiPy >=0.6.8,<1
+  sudachidict_core >=20240716
+
+  Development:
+  pytest >=8,<9
+  httpx >=0.27,<1
+
+8.2 Application startup
+
+  backend/app/main.py:
+
+  - Creates FastAPI(title="Kotoba Everywhere API", version="0.1.0").
+  - Adds CORS for localhost:5173 and 127.0.0.1:5173.
+  - Includes all nine routers under /api.
+  - Exposes GET /api/health returning {"status": "ok"}.
+
+8.3 Database layer
+
+  backend/app/db.py:
+
+  - Declarative Base.
+  - default_db_path() -> backend/data/kotoba.db.
+  - get_database_url() reads KOTOBA_DB or uses the default path.
+  - create_db_engine() uses SQLite with check_same_thread=False.
+  - Every connection enables foreign keys, WAL journaling, and NORMAL
+    synchronous mode.
+  - SessionLocal uses autoflush=False and expire_on_commit=False.
+  - get_db() is a FastAPI dependency that closes sessions.
+
+8.4 Routers
+
+  collections.py   prefix /collections
+  dictionary.py    prefix /dict
+  kanji.py         prefix /kanji
+  practice.py      prefix /practice
+  sentences.py     prefix /sentences
+  srs.py           prefix /srs
+  stats.py         prefix /stats
+  tags.py          prefix /tags
+  vocab.py         prefix /vocab
+
+8.5 Service layer
+
+  ingest_jmdict.py
+    Streams JMdict XML, creates entries/forms/senses/glosses, derives common
+    rank, normalises forms, and rebuilds FTS.
+
+  ingest_kanji.py
+    Parses KANJIDIC2 readings/meanings/grades/frequency/SKIP, extracts KanjiVG
+    base SVGs and components/radicals, and links dictionary entries to kanji.
+
+  ingest_jtest4you.py
+    Fetches JTest4You N5 categories, parses blocks and answers, and upserts
+    practice tests by source and source_id.
+
+  ingest_tatoeba.py
+    Streams Tatoeba Japanese/English TSV/BZ2 data, stores sentences and links,
+    tokenizes Japanese in batches, and links tokens to dictionary entries.
+
+  ingest_jlpt.py
+    Loads OpenJLPT JSON, maps jmdict_id to dict_entries.source_id, applies the
+    easiest level for duplicates, and supports replace.
+
+  normalize.py
+    Normalisation used for searchable forms, readings, and vault matching.
+
+  romaji.py
+    Converts Hepburn/Kunrei-style romaji to hiragana, including digraphs, small
+    kana, n' and nn handling, m before b/p/m, double consonants, and tch/matcha.
+
+  search.py
+    Japanese, English, and romaji candidate generation, FTS queries, result
+    ranking, and entry detail assembly.
+
+  srs.py
+    Deterministic SM-2 scheduling and due-date logic.
+
+  tokenize.py
+    SudachiPy SplitMode.C tokenization and content-token classification.
+
+  vocab.py
+    Shared vocabulary upsert and state logic.
+
+8.6 Schemas
+
+  backend/app/schemas.py is 441 lines of Pydantic v2 models for:
+
+  - dictionary search results and entry detail,
+  - kanji detail, words, and SVG metadata,
+  - vocabulary items and import/export payloads,
+  - collections and tags,
+  - SRS cards, reviews, queue, stats, and settings,
+  - practice tests, attempts, submissions, and feedback,
+  - sentences, tokens, translations, and extraction responses,
+  - stats summary and JLPT dashboard payloads.
+
+8.7 Error handling and validation
+
+  - FastAPI/Pydantic handles request validation.
+  - Routers raise 404 for missing resources.
+  - Duplicate tag/collection names are protected case-insensitively.
+  - Practice detail strips answers before submission.
+  - Vocab upsert only updates fields supplied by the caller.
+
+8.8 Backend strengths
+
+  - Clear router/service split.
+  - Typed schemas.
+  - Deterministic scheduler with direct unit tests.
+  - Local data paths and environment override.
+  - FTS5 and targeted indexes.
+  - No external service required for core features.
+
+8.9 Backend limitations
+
+  - Migration chain is not immutable and fresh init is broken.
+  - Tests create tables directly from current metadata, so they do not exercise
+    the migration chain.
+  - No auth, rate limiting, or server-side request-size limits.
+  - ProviderCache is unused.
+  - No pagination metadata, only limit/offset in some endpoints.
+  - No OpenAPI response examples or generated client.
+  - No production server configuration.
+  - No structured logging or metrics.
+  - No backup/restore command in the CLI.
+
+--------------------------------------------------------------------------------
+9. API REFERENCE
+--------------------------------------------------------------------------------
+
+All endpoints are under http://127.0.0.1:8000/api unless noted. 42 router
+endpoints plus 1 health endpoint = 43 total.
+
+9.1 Health
+
+  GET /api/health
+    Returns {"status": "ok"}.
+
+9.2 Dictionary
+
+  GET /api/dict/search?q={query}&limit={n}
+    Search Japanese, English, and romaji. Returns ranked dictionary summaries.
+
+  GET /api/dict/entries/{entry_id}
+    Full entry: forms, senses, glosses, POS/misc/xref, JLPT, common rank.
+
+9.3 Kanji
+
+  GET /api/kanji/{literal}
+    Kanji facts, readings, meanings, grade, frequency, radical, SKIP,
+    components, has_svg.
+
+  GET /api/kanji/{literal}/words?limit={n}
+    Dictionary words containing the kanji.
+
+  GET /api/kanji/{literal}/svg
+    Returns cached image/svg+xml for the base KanjiVG diagram.
+
+9.4 Vocabulary
+
+  POST /api/vocab/import/legacy
+    Import old browser-shaped vocabulary data.
+
+  POST /api/vocab/import
+    Import v3 (or accepted v2-shaped) vault export.
+
+  GET /api/vocab/export
+    Export versioned vault data.
+
+  DELETE /api/vocab
+    Reset/delete progress.
+
+  GET /api/vocab
+    List/filter by state, favorite, collection_id, tag, q, limit, offset.
+
+  POST /api/vocab
+    Upsert a vocabulary item by surface.
+
+  GET /api/vocab/{item_id}
+    Fetch one item.
+
+  PATCH /api/vocab/{item_id}
+    Update supplied fields only.
+
+  DELETE /api/vocab/{item_id}
+    Delete one item.
+
+9.5 Collections
+
+  GET /api/collections
+  POST /api/collections
+  PATCH /api/collections/{collection_id}
+  DELETE /api/collections/{collection_id}
+
+9.6 Tags
+
+  GET /api/tags
+  POST /api/tags
+  PATCH /api/tags/{tag_id}
+  DELETE /api/tags/{tag_id}
+
+9.7 SRS / Flashcards
+
+  GET /api/srs/settings
+  PUT /api/srs/settings
+  GET /api/srs/stats
+  GET /api/srs/queue
+  GET /api/srs/cards
+  POST /api/srs/cards/from-vault
+  POST /api/srs/cards
+  GET /api/srs/reviews
+  GET /api/srs/cards/{card_id}
+  PATCH /api/srs/cards/{card_id}
+  DELETE /api/srs/cards/{card_id}
+  POST /api/srs/cards/{card_id}/review
+
+9.8 Practice
+
+  GET /api/practice/tests
+    Summaries, attempt counts, best scores.
+
+  GET /api/practice/tests/{test_id}
+    Blocks with answers/explanations stripped.
+
+  POST /api/practice/tests/{test_id}/submit
+    Score answers, persist attempt, return feedback and best score.
+
+9.9 Sentences
+
+  GET /api/sentences
+    Search Japanese text, English translations, token surfaces/lemmas;
+    supports random, limit, offset, language.
+
+  GET /api/sentences/{sentence_id}
+    Tokens, readings, linked dictionary entries, translations.
+
+  POST /api/sentences/{sentence_id}/extract
+    Add content words to the vault.
+
+9.10 Stats
+
+  GET /api/stats/summary
+    Summary counts, due cards, accuracy, today, streak, practice totals,
+    30-day activity, labeled/unlabeled dictionary counts.
+
+  GET /api/stats/jlpt
+    Per-level dictionary/vocab/card/review/practice stats and category accuracy.
+
+--------------------------------------------------------------------------------
+10. DATABASE SCHEMA
+--------------------------------------------------------------------------------
+
+10.1 Tables
+
+  1.  dict_entries
+  2.  entry_forms
+  3.  senses
+  4.  glosses
+  5.  kanji
+  6.  kanji_components
+  7.  word_kanji
+  8.  sentences
+  9.  sentence_links
+  10. sentence_tokens
+  11. collections
+  12. tags
+  13. vocab_tags
+  14. vocab_collections
+  15. vocab_items
+  16. cards
+  17. reviews
+  18. practice_tests
+  19. practice_attempts
+  20. provider_cache
+  21. settings
+
+  Plus FTS5 virtual tables:
+
+  - forms_fts
+  - gloss_fts
+
+10.2 Dictionary core
+
+  dict_entries
+    id, source, source_id, is_common, common_rank, jlpt, created_at
+    Unique source_id. Relationships to forms and senses.
+
+  entry_forms
+    id, entry_id, text, reading, kind, is_primary, normalized, reading_norm
+    Searchable written and kana forms.
+
+  senses
+    id, entry_id, ord, pos (JSON), misc (JSON), xref (JSON)
+    One or more senses per entry.
+
+  glosses
+    id, sense_id, ord, lang, text
+    English (and potentially other language) meanings.
+
+10.3 Kanji core
+
+  kanji
+    literal primary key, stroke_count, grade, jlpt, frequency, radical, skip,
+    meanings JSON, on_readings JSON, kun_readings JSON, nanori JSON.
+
+  kanji_components
+    id, kanji, component, kind
+    Component/radical decomposition.
+
+  word_kanji
+    entry_id, literal, position
+    Index used to find words containing a kanji.
+
+10.4 Sentences
+
+  sentences
+    id, source, source_id, text, lang, license
+    Japanese and English rows share this table.
+
+  sentence_links
+    sentence_id, translation_id
+    Japanese-to-English translation links.
+
+  sentence_tokens
+    id, sentence_id, ord, surface, lemma, reading, pos, entry_id
+    Tokenised Japanese with optional dictionary link.
+
+10.5 Vocabulary Vault
+
+  collections
+    id, name unique, color, created_at
+
+  tags
+    id, name unique
+
+  vocab_items
+    id, surface, normalized, entry_id, legacy_key unique, state, notes,
+    favorite, legacy_cache_json, created_at, updated_at
+
+  vocab_collections
+    vocab_item_id, collection_id
+
+  vocab_tags
+    vocab_item_id, tag_id
+
+10.6 SRS
+
+  cards
+    id, vocab_item_id, format, ease, interval_days, reps, lapses, due_at,
+    suspended
+    Unique (vocab_item_id, format). Index on due_at.
+
+  reviews
+    id, card_id, rating, reviewed_at, elapsed_ms, prev_interval,
+    next_interval
+
+10.7 Practice
+
+  practice_tests
+    id, source, source_id, level, category, title, slug, url, sequence,
+    question_count, blocks JSON, new_words JSON, imported_at
+    Upsert key: (source, source_id).
+
+  practice_attempts
+    id, test_id, score, total, answers JSON, completed_at
+
+10.8 Infrastructure
+
+  provider_cache
+    id, provider, key, payload JSON, fetched_at, expires_at
+    Currently unused; intended for Phase 8 external providers.
+
+  settings
+    key primary key, value text
+    Used by SRS settings.
+
+10.9 Indexes and search
+
+  - forms_fts FTS5 trigram over dictionary forms.
+  - gloss_fts FTS5 unicode61 over English glosses.
+  - Index on lower(glosses.text).
+  - Unique indexes and lookup indexes for sentence language, token entry,
+    token lemma, and (sentence_id, ord).
+  - Cards due_at index and unique (vocab_item_id, format).
+  - Foreign keys enabled at runtime.
+
+10.10 Migrations
+
+  0001_initial
+    Initial schema plus FTS5. Uses Base.metadata.create_all(), so it reflects
+    current models, not the historical Phase 1 model set.
+
+  0002_vocab_vault
+    Adds vocab collection links; also uses create_all().
+
+  0003_srs_cards
+    Adds SRS indexes and schema changes.
+
+  0004_practice_tests
+    Adds practice tables; uses create_all().
+
+  0005_sentence_lab
+    Adds sentence_tokens.pos and indexes. This is the migration that collides
+    with current 0001 create_all() on a fresh database.
+
+10.11 Migration defect detail
+
+  Fresh database sequence:
+
+  1. Alembic applies 0001_initial.
+  2. 0001 calls Base.metadata.create_all() with today's models.
+  3. Today's SentenceToken model includes pos.
+  4. Migration 0005 later runs ALTER TABLE ... ADD COLUMN pos.
+  5. SQLite rejects duplicate column name.
+  6. init-db aborts; schema is left at revision 0004 with current-model tables.
+
+  Existing developer DB is not affected because it was created before the pos
+  column existed and 0005 changed it once.
+
+  Tests are not affected because conftest.py creates tables directly with
+  Base.metadata.create_all() and never runs Alembic.
+
+--------------------------------------------------------------------------------
+11. DATA SOURCES, IMPORTS, AND LICENSING
+--------------------------------------------------------------------------------
+
+11.1 JMdict
+
+  Source: EDRDG JMdict_e.gz.
+  License: CC BY-SA 4.0.
+  Role: dictionary entries, forms, senses, glosses, common ranks.
+  Import: python -m app.cli ingest-jmdict --path data\JMdict_e.gz
+  Real data: 219,294 entries, 500,421 forms, 254,537 senses, 445,357 glosses.
+  Import time: roughly 40 seconds in the earlier audit.
+
+11.2 KANJIDIC2
+
+  Source: EDRDG kanjidic2.xml.gz.
+  License: CC BY-SA 4.0.
+  Role: kanji readings, meanings, grade, frequency, old JLPT, radical, SKIP.
+  Import: python -m app.cli ingest-kanjidic
+  Real data: 13,108 kanji; 10,384 with meanings; 12,356 with readings.
+
+11.3 KanjiVG
+
+  Source: kanjivg-all.zip.
+  License: CC BY-SA 3.0.
+  Role: stroke-order SVG diagrams and component/radical extraction.
+  Import: python -m app.cli ingest-kanjivg
+  Real data: 6,431 base SVGs, 37,532 components, 6,412 radicals.
+  Variant SVGs such as -Kaisho and -VtLst are intentionally skipped.
+  14 KanjiVG literals are absent from KANJIDIC2.
+
+11.4 Tatoeba
+
+  Source: Tatoeba Japanese/English sentence and link exports.
+  License: CC BY 2.0 FR.
+  Role: sentence lab, tokenization, translations, vocabulary extraction.
+  Import:
+
+      python -m app.cli ingest-tatoeba --limit 5000 --replace
+
+  Real data: 5,000 Japanese sentences, 5,659 English translations, 5,737
+  links, 74,174 tokens. Full export can be imported with --limit 0.
+  Attribution must remain visible in the Sentence Lab.
+
+11.5 JTest4You
+
+  Source: JTest4You WordPress REST API.
+  Permission: the user confirmed permission to import the tests.
+  Role: 126 N5 practice tests.
+  Import: python -m app.cli import-jtest4you-n5
+  Categories: grammar 26, vocabulary 24, kanji 19, listening 43, reading 14.
+  Media URLs remain remote; the original page is linked from the UI.
+  Only N5 exists in the current build.
+
+11.6 OpenJLPT
+
+  Source: OpenJLPT JSON n5.json through n1.json.
+  License: CC BY-SA 4.0.
+  Underlying community lists: Jonathan Waller's JLPT vocabulary lists.
+  Role: approximate JLPT levels applied to JMdict entries.
+  Import:
+
+      python -m app.cli ingest-jlpt --path data\openjlpt --replace
+
+  Dataset facts: 7,811 raw rows; 11 without jmdict_id; 7,687 unique entries.
+  Duplicate levels resolve to the easiest level.
+  Levels are not official post-2010 Japan Foundation lists.
+
+11.7 Data hygiene
+
+  - All source archives/JSON/TSV and the SQLite DB are git-ignored.
+  - The repo contains code and documentation, not bulk data.
+  - Users must download and import data themselves.
+  - Re-import commands should be run with care; --replace rewrites relevant
+    portions of the database.
+  - Keep attribution visible in the UI for CC-licensed sources.
+
+11.8 Licensing summary
+
+  JMdict / KANJIDIC2   CC BY-SA 4.0
+  KanjiVG              CC BY-SA 3.0
+  Tatoeba              CC BY 2.0 FR
+  OpenJLPT             CC BY-SA 4.0
+  JTest4You            imported with permission; source links preserved
+
+  This report is not legal advice. Before distribution, review each source's
+  current license and attribution requirements.
+
+--------------------------------------------------------------------------------
+12. TEST AND QUALITY STATUS
+--------------------------------------------------------------------------------
+
+12.1 Backend tests
+
+  Current suite: 52 tests across 13 test files.
+
+  Files and test counts as detected from def test_:
+
+    test_jlpt_import.py      3
+    test_kanji.py            5
+    test_normalize.py        3
+    test_practice_api.py     3
+    test_practice_import.py  3
+    test_romaji.py           3
+    test_search.py          12
+    test_sentences.py        5
+    test_srs_api.py          3
+    test_srs_schedule.py     4
+    test_stats.py            2
+    test_vocab_import.py     2
+    test_vocab_vault.py      4
+
+  Coverage themes:
+
+  - normalization and romaji conversion,
+  - dictionary search, including romaji,
+  - Japanese/English lookups,
+  - kanji parsing and API,
+  - vocabulary upsert, collections, tags, export/import,
+  - deterministic SRS scheduling and SRS API,
+  - practice importer parsing and practice API scoring,
+  - sentence tokenizer, Tatoeba import, linking, search, detail, extraction,
+  - OpenJLPT import and duplicate handling,
+  - summary and JLPT stats reconciliation.
+
+12.2 Frontend quality
+
+  - TypeScript strict mode.
+  - npm run lint passes.
+  - npm run build passes.
+  - No frontend tests.
+  - No E2E tests.
+  - No visual regression tests.
+  - No accessibility audit recorded.
+
+12.3 What tests do not catch
+
+  - Alembic migration chain from an empty database.
+  - Real browser rendering and interaction.
+  - Remote JTest4You media availability.
+  - Full-size Tatoeba import performance.
+  - Cross-browser localStorage behaviour.
+  - Production packaging and deployment.
+  - Fresh-machine setup.
+
+12.4 Real-database smoke state
+
+  Backend tests and lint/build were last reported green at Phase 7. The real
+  database has been manually exercised for dictionary, kanji, sentences,
+  practice, SRS smoke, and stats smoke. Manual browser review of the JLPT
+  Dashboard remains pending per SESSION_STATE.md.
+
+12.5 Performance notes from the audit
+
+  Warm local dictionary latency:
+
+    Japanese exact        12-80 ms
+    English exact gloss   about 50 ms after the expression index
+    Romaji                12-46 ms
+    Kanji detail/words    about 10-30 ms
+
+  Tatoeba 5,000-sentence import took about 25 seconds.
+
+  These are development-machine observations, not formal benchmarks.
+
+--------------------------------------------------------------------------------
+13. VERIFIED LIVE-DATABASE STATE
+--------------------------------------------------------------------------------
+
+The developer database at backend/data/kotoba.db was inspected while writing
+this report.
+
+  File size:            279,281,664 bytes (about 279 MB)
+  Last write observed:  2026-12-03 12:39:28
+
+  Row counts:
+
+    dict_entries          219,294
+    entry_forms           500,421
+    senses                254,537
+    glosses               445,357
+    kanji                  13,108
+    kanji_components       37,532
+    word_kanji            505,645
+    sentences              10,659
+    sentence_tokens        74,174
+    sentence_links          5,737
+    practice_tests            126
+    practice_attempts           0
+    vocab_items                 0
+    cards                       0
+    reviews                     0
+
+  JLPT labels:
+
+    N5   669
+    N4   626
+    N3 1,628
+    N2 1,726
+    N1 3,038
+
+  Interpretation:
+
+  - Dictionary, kanji, sentence, and practice content is populated.
+  - The learning loop has no user data yet. Dashboard study metrics, SRS
+    queue/reviews, and practice attempt history will be empty until the user
+    creates vault words, cards, and attempts.
+  - The 10,659 sentence rows are 5,000 Japanese plus 5,659 English.
+
+--------------------------------------------------------------------------------
+14. KNOWN DEFECTS, LIMITATIONS, AND TECHNICAL DEBT
+--------------------------------------------------------------------------------
+
+14.1 P0: fresh database creation is broken
+
+  Verified command:
+
+      $env:KOTOBA_DB = 'D:\npm-temp\opencode\kotoba_fresh_test.db'
+      python -m app.cli init-db
+
+  Result:
+
+      sqlite3.OperationalError: duplicate column name: pos
+
+  Failure point:
+
+      backend/migrations/versions/0005_sentence_lab.py
+      ALTER TABLE sentence_tokens ADD COLUMN pos VARCHAR(64)
+
+  Root cause:
+
+      0001_initial and later early migrations use Base.metadata.create_all()
+      with the current ORM models. Migration history is therefore not frozen.
+      The current model already contains pos, so 0005's ALTER is duplicate.
+
+  Impact:
+
+      A new user cannot create a working database using documented setup.
+      Tests do not detect it because they bypass Alembic.
+
+  Recommended fix:
+
+      Replace historical create_all() usage with explicit, immutable schema
+      definitions, or make 0005 conditional by inspecting PRAGMA table_info.
+      Add a migration test that runs Alembic upgrade head on an empty temporary
+      database.
+
+14.2 P1: no external enrichment (RESOLVED IN PHASE 8)
+
+  Phase 8 adds Jotoba/Jisho adapters, TTL cache, settings, and opt-in UI.
+  ProviderCache is now used. See the Phase 8 addendum at the end.
+
+14.3 P1: no automatic migration of browser data
+
+  Legacy localStorage data can be imported manually from the Vault, but it is
+  not automatically merged. A user who ignores the button will see an empty
+  Vault/Dashboard despite having old phrase progress.
+
+14.4 P1: no authentication or multi-user support
+
+  The API is open on localhost. Anyone with access to the machine and port can
+  read and modify the database. This is acceptable for a local single-user tool
+  but not for network deployment.
+
+14.5 P1: fresh-install data acquisition is manual
+
+  The repository has no script that downloads, verifies, and imports all data
+  sources. Each source must be obtained manually. This makes onboarding slow.
+
+14.6 P2: frontend monolith
+
+  src/App.tsx is 3,265 lines. It contains every view, many components, the API
+  wrapper, localStorage logic, and a tokenizer. This is hard to test and
+  maintain.
+
+14.7 P2: dead code and assets
+
+  - src/App.css is unused.
+  - src/report.html is unused.
+  - src/assets/hero.png, react.svg, and vite.svg are unused.
+  - public/icons.svg is unused.
+
+14.8 P2: documentation drift
+
+  docs/KOTOBA_EVERYWHERE.md's header status row still says Phases 1A-6 and the
+  Git row still references Phase 6. Other docs and the body are Phase 7 aware.
+
+14.9 P2: only N5 practice tests
+
+  126 N5 tests exist. There is no N4-N1 importer path or data.
+
+14.10 P2: practice media is remote
+
+  Audio and image blocks point at JTest4You URLs. Offline use or site changes
+  can break rendering.
+
+14.11 P2: Tatoeba data is a sample
+
+  Only 5,000 Japanese sentences are loaded. This is sufficient to demonstrate
+  the feature but not a broad corpus. --limit 0 supports full import.
+
+14.12 P2: dashboard has no live user data
+
+  The real database has zero vocab items, cards, reviews, and practice attempts.
+  Study statistics therefore show zero. This is a data state issue, not a
+  calculation failure, but it means the dashboard has not been reviewed with
+  meaningful live numbers.
+
+14.13 P2: manual JLPT overrides absent
+
+  OpenJLPT levels are approximate and community-sourced. There is no UI to
+  override a wrong level for an individual word.
+
+14.14 P2: no pagination metadata
+
+  Several list endpoints expose limit/offset but not total counts. Large lists
+  cannot render a reliable pager.
+
+14.15 P2: no frontend tests, E2E, CI, or deployment
+
+  Quality relies on backend pytest and manual checks. There is no GitHub
+  Actions workflow, Dockerfile, reverse proxy config, or release process.
+
+14.16 P2: no offline/PWA support
+
+  The app needs Vite and Uvicorn running. There is no service worker, install
+  flow, or offline shell.
+
+14.17 P3: romaji long vowels
+
+  Long vowels such as tokyo, kyoto, and osaka are not expanded to ou/oo forms.
+  Use kana or toukyou-style input.
+
+14.18 P3: KanjiVG variants skipped
+
+  Only base SVGs are imported. Variant diagrams are not available.
+
+14.19 P3: older data mismatch
+
+  14 KanjiVG literals are not in KANJIDIC2 and are not exposed through the kanji
+  detail endpoint.
+
+14.20 P3: no API versioning
+
+  Endpoints are unversioned under /api. Future breaking changes will need a
+  migration strategy.
+
+14.21 P3: no structured logging or metrics
+
+  Operations rely on Uvicorn/pytest output. There are no request IDs, structured
+  logs, health detail, or metrics.
+
+14.22 P3: no automated backup/restore
+
+  The user must copy the SQLite file or use vault export. There is no CLI
+  backup command.
+
+14.23 P3: duplicate repository copy
+
+  E:\Bots\KOTOBA DECK\kotoba-deck was byte-identical at audit time. It creates a
+  risk of editing the wrong copy. Keep one canonical working copy and archive
+  the other.
+
+14.24 Functional-status checklist
+
+  WORKING
+    Phrase deck, dictionary, kanji, vault, SRS, practice API/UI, sentence lab,
+    dashboard API/UI logic, backend tests, lint, build.
+
+  CONDITIONAL
+    Dictionary/kanji/sentences/practice/dashboard on imported data.
+    Practice media on network.
+    Legacy browser data on explicit import.
+
+  PARTIAL
+    N5-only practice content.
+    5,000-sentence Tatoeba sample.
+    Dashboard with no live user study data.
+
+  NOT BUILT
+    Jisho/Jotoba enrichment.
+    Browser companion.
+    Accounts/sync.
+    N4-N1 practice.
+    Deployment/CI/offline package.
+    Frontend tests.
+
+--------------------------------------------------------------------------------
+15. SECURITY AND PRIVACY
+--------------------------------------------------------------------------------
+
+15.1 Current security posture
+
+  - Local single-user application.
+  - No authentication.
+  - No authorisation.
+  - No secrets or hard-coded cookies in the repository.
+  - CORS is restricted to two localhost origins.
+  - SQLAlchemy parameter binding is used through the ORM for normal queries.
+  - Some FTS and migration SQL is executed as raw SQL; these are internal
+    strings, not user input.
+  - Dataset imports parse third-party files; malformed input should be treated
+    as untrusted.
+
+15.2 Privacy
+
+  - Study data is stored locally in SQLite or browser localStorage.
+  - No telemetry, analytics, or cloud sync exists.
+  - Remote media from JTest4You can reveal the user's IP to that site when
+    loaded.
+  - Phase 8 adds opt-in Jotoba/Jisho calls, clearly disclosed in the UI with
+    attribution; they run only when the user clicks Enrich.
+
+15.3 Hardening work before network exposure
+
+  - Add authentication and per-user data isolation.
+  - Add CSRF/CORS review for the deployment origin.
+  - Add request size limits and rate limiting.
+  - Add dependency and container scanning.
+  - Add structured audit logs.
+  - Do not run Uvicorn with --reload in production.
+  - Back up the SQLite database and test restore.
+
+15.4 Never ship
+
+  - The allorigins.win CORS proxy.
+  - Hard-coded session cookies.
+  - Bulk copyrighted datasets without their licenses/attribution.
+  - JTest4You media copied into the repository without permission.
+
+--------------------------------------------------------------------------------
+16. OPERATIONS RUNBOOK
+--------------------------------------------------------------------------------
+
+16.1 Start development
+
+  Terminal 1:
+      npm run backend
+
+  Terminal 2:
+      npm run dev
+
+  Open:
+      http://localhost:5173
+
+16.2 Check API
+
+      curl http://127.0.0.1:8000/api/health
+
+  or open:
+      http://127.0.0.1:8000/docs
+
+16.3 Run tests and build
+
+      npm run backend:test
+      npm run lint
+      npm run build
+
+16.4 Inspect database row counts
+
+  From backend/:
+
+      .\.venv\Scripts\python.exe -m app.cli stats
+
+  This prints counts for dictionary, kanji, sentence, vocab, card, and
+  practice tables.
+
+16.5 Change database location
+
+      $env:KOTOBA_DB = 'D:\somewhere\kotoba.db'
+
+  Then run backend/CLI commands in the same shell.
+
+16.6 Back up the database
+
+  Stop both processes, then copy:
+
+      backend\data\kotoba.db
+
+  SQLite WAL files may also exist while running. Safest backup is after a clean
+  shutdown, or use SQLite's backup API. The application also supports vault
+  export for user study data.
+
+16.7 Reset browser state
+
+  Use the in-app reset/actions where available, or clear localStorage keys
+  kotoba_vocab and kotoba_dict_cache after exporting a backup. This does not
+  delete the backend database.
+
+16.8 Reset database
+
+  Destructive. Stop the API, back up the file, then remove or rename
+  backend\data\kotoba.db and re-run init-db/imports. Remember that init-db is
+  currently broken on a fresh file until the migration defect is fixed.
+
+16.9 Common troubleshooting
+
+  Empty dictionary:
+    JMdict was not imported, or KOTOBA_DB points at the wrong file.
+
+  Empty kanji diagrams:
+    KanjiVG was not ingested or has_svg is false for that literal.
+
+  Empty sentences:
+    Tatoeba files are missing or the import did not run.
+
+  Empty practice tests:
+    import-jtest4you-n5 did not run or the network blocked the site.
+
+  Empty dashboard:
+    No user vocab/cards/reviews/attempts exist, or the stats endpoints are not
+    reachable.
+
+  Port already in use:
+    Stop the existing Uvicorn/Vite process or change the port and proxy.
+
+  Japanese text garbled in PowerShell:
+    Prefer files, the database, or \u escapes. PowerShell can mangle literal
+    Japanese passed through some pipes.
+
+16.10 Safe change workflow
+
+  1. Read docs/SESSION_STATE.md.
+  2. Read docs/KOTOBA_EVERYWHERE.md and AGENTS.md.
+  3. Inspect git status and recent log.
+  4. Make a focused change.
+  5. Run backend tests, lint, and build.
+  6. Verify the affected live flow.
+  7. Update durable docs.
+  8. Commit/push only when explicitly asked.
+
+--------------------------------------------------------------------------------
+17. PHASE HISTORY
+--------------------------------------------------------------------------------
+
+Phase 0 / audit
+
+  Reverse-API research, architecture report, licensing review, and handoff docs.
+  Baseline commit 65d314d.
+
+Phase 1A
+
+  Backend scaffold, SQLAlchemy models, Alembic, JMdict ingestion, local
+  dictionary API, vocabulary import/export beginnings, frontend rewire, first
+  test suite. Commit 6ab5b48.
+
+Phase 2
+
+  Romaji-to-kana search, search ranking, standalone Dictionary view and detail
+  panel. Commit 828e531.
+
+Phase 3
+
+  KANJIDIC2 and KanjiVG ingestion, kanji API, kanji UI, component and linked
+  word display. Commit 1fec8f5.
+
+Phase 4
+
+  Vocabulary Vault schema, collections/tags, v3 export/import, full vault UI,
+  DB status sync. Commit 90a6fd7.
+
+Phase 5
+
+  Deterministic SM-2 scheduler, SRS schema and indexes, full SRS API,
+  Flashcards UI, Vault card creation. Commit d531a53.
+
+N5 Practice Tests side track
+
+  JTest4You importer, practice schema, practice API, N5 Tests UI, 126 tests.
+  Commit f386e0f.
+
+Phase 6
+
+  Sudachi tokenizer, Tatoeba importer, sentence schema/indexes, sentences API,
+  Sentence Lab UI, POS-aware linking, 5,000-sentence sample. Commit afd3b45.
+
+Phase 7
+
+  OpenJLPT importer, 7,687 labeled dictionary entries, stats API, JLPT Dashboard
+  UI, 5 new tests (52 total). Commit ea23ad3; docs sync 9fda662.
+
+--------------------------------------------------------------------------------
+18. RECOMMENDED PHASE 8 AND ROADMAP
+--------------------------------------------------------------------------------
+
+18.1 Phase 8 prerequisite: fix fresh setup
+
+  Do this before or at the start of Phase 8:
+
+  - Make migrations immutable and fresh-install safe.
+  - Add a test that creates an empty temp database and runs Alembic upgrade
+    head.
+  - Verify init-db then ingest-jmdict on a clean database.
+  - Update the setup docs with the verified command sequence.
+
+18.2 Phase 8 goal: optional external enrichment
+
+  The documented next phase is external integrations. The recommended scope:
+
+  1. Provider abstraction
+
+     Define a provider interface with:
+
+       provider name
+       supported lookup types (word, kanji, sentence, suggestion)
+       request method
+       response normalisation
+       timeout and retry policy
+       rate limit policy
+       enable/disable flag
+       attribution string
+
+  2. Jotoba adapter
+
+     Jotoba is the preferred first provider because earlier research found a
+     public, no-auth JSON API with strong word and kanji coverage.
+
+     Likely endpoints from recorded research:
+
+       POST https://jotoba.de/api/app/words
+       POST https://jotoba.de/api/app/kanji
+       POST https://jotoba.de/api/suggestion
+
+  3. Jisho adapter
+
+     Jisho is a secondary provider.
+
+       GET https://jisho.org/api/v1/search/words?keyword=&page=
+
+     It is public but pagination is limited and responses are smaller.
+
+  4. Cache
+
+     Use the existing provider_cache table:
+
+       provider
+       key
+       payload JSON
+       fetched_at
+       expires_at
+
+     Add TTLs, cache hits, stale handling, and a manual clear command.
+
+  5. Safety and operations
+
+     - Off by default or clearly opt-in.
+     - Short timeouts.
+     - Per-provider rate limits.
+     - No API keys in source.
+     - Graceful failure: core local features must continue working.
+     - Attribution in the UI.
+     - Tests using mocked HTTP responses.
+     - Document privacy implications.
+
+  6. UI
+
+     - Show optional enrichment sections in dictionary/kanji detail.
+     - Mark data as external.
+     - Allow disabling providers from settings.
+     - Do not block local results on network calls.
+
+  7. Acceptance criteria
+
+     - Core app works with all providers disabled.
+     - Providers fail softly and do not break local search.
+     - Cache reduces duplicate calls.
+     - Rate limits and timeouts are enforced.
+     - Tests cover success, timeout, malformed response, and disabled mode.
+     - Fresh install still works end-to-end.
+
+18.3 Later roadmap candidates
+
+  The docs define later phases less precisely. Reasonable follow-ups:
+
+  - Browser companion for selecting Japanese text on other sites and sending it
+    to the local app.
+  - N4-N1 practice test importers.
+  - Full Tatoeba import option and corpus management UI.
+  - Manual JLPT override UI.
+  - Frontend refactor into components/routes and add frontend tests.
+  - CI, packaging, and a one-command setup script.
+  - Backup/restore CLI and automated data integrity checks.
+  - Optional local-network sync with authentication.
+
+18.4 What not to do next
+
+  - Do not add cloud accounts or paid AI before the local loop is polished.
+  - Do not make external providers mandatory.
+  - Do not rewrite the frontend and backend simultaneously.
+  - Do not import huge datasets without a storage and performance plan.
+  - Do not commit datasets or the SQLite database.
+
+--------------------------------------------------------------------------------
+19. FILE-BY-FILE APPENDIX
+--------------------------------------------------------------------------------
+
+19.1 Root files
+
+  .gitignore
+    Ignores logs, node_modules, dist, venv, DB/WAL/SHM, archives, KanjiVG,
+    Tatoeba, OpenJLPT data, Python caches, and test caches.
+
+  AGENTS.md
+    Durable project rules, verified research, environment, commands, and phase
+    status. Read first in a new session.
+
+  README.md
+    Setup, data import, run, test, and phase status. Still contains the original
+    Vite template documentation below the project-specific section.
+
+  PROJECT_REPORT.txt
+    This comprehensive report.
+
+  package.json
+    Frontend scripts and dependencies.
+
+  package-lock.json
+    Locked dependency graph.
+
+  index.html
+    Vite HTML entry.
+
+  vite.config.ts
+    React plugin and /api proxy to 127.0.0.1:8000.
+
+  eslint.config.js
+    Flat ESLint config.
+
+  postcss.config.js
+    PostCSS plugins.
+
+  tailwind.config.js
+    Tailwind content and theme configuration.
+
+  tsconfig.json
+    Project references.
+
+  tsconfig.app.json
+    Browser app TypeScript strict configuration.
+
+  tsconfig.node.json
+    Node/Vite TypeScript configuration.
+
+19.2 Backend application files
+
+  backend/app/__init__.py
+    Package marker.
+
+  backend/app/main.py
+    FastAPI app, CORS, router registration, health endpoint.
+
+  backend/app/db.py
+    Engine, session factory, SQLite pragmas, database URL resolution.
+
+  backend/app/models.py
+    All 21 SQLAlchemy ORM models.
+
+  backend/app/schemas.py
+    Pydantic request/response models.
+
+  backend/app/cli.py
+    Operational CLI: init-db, ingest-jmdict, stats, ingest-jlpt,
+    ingest-kanjidic, ingest-kanjivg, link-kanji-words, import-jtest4you-n5,
+    ingest-tatoeba.
+
+19.3 Backend routers
+
+  collections.py
+    Collection CRUD.
+
+  dictionary.py
+    Search and entry detail.
+
+  kanji.py
+    Kanji detail, words, SVG.
+
+  practice.py
+    Test list, detail, submit.
+
+  sentences.py
+    Search, detail, extract.
+
+  srs.py
+    Settings, stats, queue, cards, reviews, review submission.
+
+  stats.py
+    Summary and JLPT dashboard.
+
+  tags.py
+    Tag CRUD.
+
+  vocab.py
+    Import, export, list, create, get, patch, delete, reset.
+
+19.4 Backend services
+
+  ingest_jlpt.py
+    OpenJLPT JSON ingestion and easiest-level duplicate resolution.
+
+  ingest_jmdict.py
+    JMdict XML ingestion, common rank, normalization, FTS rebuild.
+
+  ingest_jtest4you.py
+    JTest4You N5 fetching, block parsing, media/new-word extraction, upsert.
+
+  ingest_kanji.py
+    KANJIDIC2, KanjiVG, components, radicals, word-kanji links.
+
+  ingest_tatoeba.py
+    Tatoeba streaming import, linking, batching, tokenization.
+
+  normalize.py
+    Text normalization for search and matching.
+
+  romaji.py
+    Romaji-to-hiragana conversion.
+
+  search.py
+    Candidate generation, FTS, ranking, detail assembly.
+
+  srs.py
+    SM-2 scheduling.
+
+  tokenize.py
+    Sudachi tokenization and content-token classification.
+
+  vocab.py
+    Vocabulary upsert/state helpers.
+
+19.5 Backend migrations
+
+  env.py
+    Alembic environment; reads app metadata and database URL.
+
+  script.py.mako
+    Migration template.
+
+  0001_initial.py
+    Initial create_all plus FTS5 tables and gloss expression index.
+
+  0002_vocab_vault.py
+    Vocab collection links via create_all.
+
+  0003_srs_cards.py
+    SRS card/review indexes and changes.
+
+  0004_practice_tests.py
+    Practice tests and attempts via create_all.
+
+  0005_sentence_lab.py
+    Adds sentence token POS and sentence/token indexes. Current fresh-install
+    failure point.
+
+19.6 Backend tests
+
+  conftest.py
+    Temporary SQLite engine, FTS setup, seeded dictionary entries, FastAPI test
+    client with dependency override.
+
+  test_jlpt_import.py
+    OpenJLPT labeling, duplicate easiest-level, missing IDs, replace.
+
+  test_kanji.py
+    KANJIDIC2 parse, KanjiVG parse, detail/words/SVG, 404s.
+
+  test_normalize.py
+    Normalization behaviour.
+
+  test_practice_api.py
+    List/detail answer hiding, scoring, attempt persistence, 404s.
+
+  test_practice_import.py
+    Radio, reading fallback, listening media parsing.
+
+  test_romaji.py
+    Romaji conversion cases.
+
+  test_search.py
+    Japanese, English, romaji, ranking, detail.
+
+  test_sentences.py
+    Tokenizer, TSV import, POS-aware linking, particle skipping, search/detail,
+    extraction, 404s.
+
+  test_srs_api.py
+    Card creation, from-vault, queue, review, stats, settings, history,
+    validation, deletion.
+
+  test_srs_schedule.py
+    Deterministic scheduling vectors.
+
+  test_stats.py
+    Summary reconciliation, 30-day activity, per-level splits, category
+    accuracy.
+
+  test_vocab_import.py
+    Legacy/versioned import behaviour.
+
+  test_vocab_vault.py
+    Upsert preservation, collections/tags/filters, v3 round-trip, validation,
+    delete, reset.
+
+19.7 Backend docs and config
+
+  backend/README.md
+    Backend-specific notes.
+
+  backend/alembic.ini
+    Alembic script location and default SQLite URL.
+
+  backend/pytest.ini
+    Test path and quiet mode.
+
+  backend/requirements.txt
+    Runtime Python dependencies.
+
+  backend/requirements-dev.txt
+    Runtime plus pytest and httpx.
+
+19.8 Frontend files
+
+  src/main.tsx
+    React root and StrictMode.
+
+  src/App.tsx
+    Entire application: layout, sidebar, phrase deck, dictionary, kanji, vault,
+    SRS, practice, sentences, dashboard, API client, localStorage, tokenizer,
+    reusable components.
+
+  src/data.ts
+    Phrase interface and 73 static phrase records.
+
+  src/index.css
+    Tailwind directives and global CSS.
+
+  src/App.css
+    Legacy/unused.
+
+  src/report.html
+    Legacy/unused.
+
+  src/assets/hero.png
+    Legacy/unused.
+
+  src/assets/react.svg
+    Legacy/unused.
+
+  src/assets/vite.svg
+    Legacy/unused.
+
+  public/favicon.svg
+    Browser favicon.
+
+  public/icons.svg
+    Unused icon sprite.
+
+19.9 Project docs
+
+  docs/KOTOBA_EVERYWHERE.md
+    Full architecture, audit, schema, licensing, research, and roadmap. Header
+    status is stale at Phase 6.
+
+  docs/SESSION_STATE.md
+    Current phase, halt point, verified behaviour, commands, open decisions,
+    changelog. Updated through Phase 7.
+
+--------------------------------------------------------------------------------
+20. GLOSSARY
+--------------------------------------------------------------------------------
+
+  Alembic
+    Database migration tool used to create/upgrade the SQLite schema.
+
+  API
+    HTTP JSON interface exposed by FastAPI under /api.
+
+  CORS
+    Browser cross-origin policy; configured for the two local dev origins.
+
+  FTS5
+    SQLite full-text search extension used for dictionary forms and glosses.
+
+  JMdict
+    EDRDG's Japanese dictionary dataset.
+
+  KANJIDIC2
+    EDRDG's kanji dictionary dataset.
+
+  KanjiVG
+    Stroke-order SVG dataset for kanji.
+
+  localStorage
+    Browser key/value store used as a cache/fallback.
+
+  OpenJLPT
+    Community JLPT vocabulary dataset with approximate levels.
+
+  Pydantic
+    Python data validation/serialization library used for API schemas.
+
+  SM-2
+    Spaced-repetition scheduling family used by the SRS.
+
+  SQLAlchemy
+    Python ORM used to model and query SQLite.
+
+  SudachiPy
+    Japanese morphological tokenizer used by the Sentence Lab.
+
+  Tatoeba
+    Community sentence/translation dataset.
+
+  Uvicorn
+    ASGI server that runs FastAPI.
+
+  Vault
+    The user's saved vocabulary collection.
+
+  Vite
+    Frontend dev server and build tool.
+
+--------------------------------------------------------------------------------
+21. VERIFICATION COMMANDS
+--------------------------------------------------------------------------------
+
+Run from repo root unless noted.
+
+  git status
+  git log --oneline -10
+  npm run backend:test
+  npm run lint
+  npm run build
+
+  curl http://127.0.0.1:8000/api/health
+  curl "http://127.0.0.1:8000/api/dict/search?q=neko"
+  curl http://127.0.0.1:8000/api/stats/summary
+  curl http://127.0.0.1:8000/api/stats/jlpt
+
+  From backend/:
+
+  .\.venv\Scripts\python.exe -m app.cli stats
+
+  Fresh migration check (currently expected to fail until fixed):
+
+  $env:KOTOBA_DB = 'D:\npm-temp\opencode\kotoba_fresh_test.db'
+  .\.venv\Scripts\python.exe -m app.cli init-db
+
+--------------------------------------------------------------------------------
+22. BOTTOM LINE
+--------------------------------------------------------------------------------
+
+Kotoba Everywhere is a substantial, working local Japanese learning platform.
+Its strongest assets are the local dictionary and kanji data, the vocabulary and
+SRS loop, real practice content, tokenized Tatoeba sentences, and a dashboard
+wired to live study data. The codebase has a clear FastAPI service structure,
+typed schemas, good backend test coverage for core logic, and successful lint
+and production builds.
+
+It is not yet a frictionless distributable product. The most important concrete
+problem was that a fresh database could not be created because the Alembic chain
+reused current ORM metadata and then re-added an existing column in 0005. This
+has since been fixed and covered by a migration test. The remaining important
+gap is that the real database has no user study data, so the dashboard has not
+been validated with meaningful live numbers. Phase 8 external enrichment is
+committed as 05a433f, but it is not yet browser-reviewed.
+
+Recommended immediate sequence:
+
+  1. Review Phase 8 in a live browser with providers enabled and disabled.
+  2. Push the Phase 8 code and docs sync.
+  3. Add a small amount of real study data and manually review the dashboard.
+  4. Only then consider browser companion, more JLPT levels, packaging, or sync.
+
+================================================================================
+PHASE 8 ADDENDUM (current status after the main report)
+================================================================================
+
+This addendum supersedes stale statements in the main body. Phase 8 code is
+committed as 05a433f; this report and the docs sync are committed immediately
+after it.
+
+1. FRESH MIGRATIONS ARE FIXED
+   - 0005_sentence_lab now adds/drops sentence_tokens.pos only when it is
+     absent/present, so it no longer fails when 0001 created current metadata.
+   - New migration 0006_provider_cache adds ix_provider_cache_expires_at.
+   - backend/tests/test_migrations.py upgrades an empty temp database to head.
+   - Real DB is at 0006_provider_cache. Fresh init-db succeeds.
+   - The previous P0 "fresh database cannot be created" defect is resolved.
+
+2. PHASE 8 IS IMPLEMENTED AND COMMITTED (05a433f)
+   - backend/app/services/providers/ contains a shared HTTP helper, base types,
+     TTL cache, manager, Jotoba adapter, and Jisho adapter.
+   - Jotoba: word lookup (POST /api/app/words) and kanji lookup
+     (POST /api/app/kanji).
+   - Jisho: word lookup (GET /api/v1/search/words); no hard-coded session cookie.
+   - Cache: provider_cache JSON rows with TTL; request timeout and response-size
+     cap; individual providers can be disabled.
+   - API: GET /api/providers, GET /api/providers/word,
+     GET /api/providers/kanji/{literal}, DELETE /api/providers/cache.
+   - Errors: 409 disabled provider, 400 unsupported/unknown request, 502
+     upstream failure.
+   - UI: opt-in "Enrich" controls in Dictionary detail (Jotoba/Jisho) and Kanji
+     detail (Jotoba), with attribution and cached indicator. Local data remains
+     primary and core features work with all providers disabled.
+   - Environment flags:
+       KOTOBA_PROVIDER_JOTOBA_ENABLED   default on
+       KOTOBA_PROVIDER_JISHO_ENABLED    default on
+       KOTOBA_PROVIDER_TIMEOUT          default 8 seconds
+       KOTOBA_PROVIDER_JOTOBA_TTL       default 86400 seconds
+       KOTOBA_PROVIDER_JISHO_TTL        default 86400 seconds
+
+3. TESTS AND VERIFICATION
+   - 60 backend tests pass (52 before Phase 8 + 1 migration test + 7 provider
+     tests).
+   - npm run lint and npm run build pass.
+   - Live network smoke: Jotoba returned 2 words and 1 kanji for 猫; Jisho
+     returned 3 words. Test cache entries were cleared afterward.
+   - Provider cache is empty after smoke cleanup.
+
+4. REMAINING WORK
+   - Manual browser review of both enrichment panels, cached badge, disabled
+     provider errors, and attribution.
+   - Push the Phase 8 code and this docs sync.
+   - Add real study data and manually validate the JLPT Dashboard numbers.
+   - Phase 9 is not started.
+
+================================================================================
+END OF REPORT
+================================================================================
