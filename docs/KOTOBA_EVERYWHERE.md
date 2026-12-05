@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–7 implemented, committed, and pushed. Phase 8 External Enrichment code is committed as `05a433f`; docs sync follows. See `SESSION_STATE.md` for the live halt point. |
+| **Status** | Phases 1A–7 implemented, committed, and pushed. Phase 8 External Enrichment is committed and pushed as `05a433f`. See `SESSION_STATE.md` for the live halt point. |
 | **Date** | 2026-11-28 (audit); updated 2026-12-03 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs sync follows |
+| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.

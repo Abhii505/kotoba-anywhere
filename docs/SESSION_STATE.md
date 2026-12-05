@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Last updated** | 2026-12-03 |
-| **Current phase** | Phase 8 (External enrichment) — **code committed as `05a433f`; docs sync follows**. Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
+| **Current phase** | Phase 8 (External enrichment) — **committed and pushed as `05a433f`**. Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
 | **Next phase** | Phase 9 is not started. Review Phase 8 in the browser, then choose the next phase explicitly. |
 | **Halt point** | Phase 8 provider abstraction, TTL cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji enrichment UI, fresh-migration fix, and migration `0006_provider_cache` are committed as `05a433f`. 60 backend tests, lint, and build pass. Real DB is upgraded to `0006_provider_cache`; provider cache is empty after smoke cleanup. No user vocab/cards/reviews/attempts yet. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
@@ -16,7 +16,7 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 code is committed as `05a433f`; docs sync follows.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 is committed and pushed as `05a433f`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~279 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`. Tatoeba `.tsv.bz2` files live in `backend/data/tatoeba/` (git-ignored). OpenJLPT `n5.json`–`n1.json` live in `backend/data/openjlpt/` (git-ignored).
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
@@ -147,7 +147,7 @@
 ## Next action
 
 1. Manual browser review of Phase 8: Dictionary enrich (Jotoba/Jisho), Kanji enrich (Jotoba), cached badge, disabled-provider errors, and attribution.
-2. Push the Phase 8 code commit and this docs sync; verify `origin/master` matches local `master`.
+2. Verify `origin/master` matches local `master`; the Phase 8 code and docs are pushed.
 3. Manual browser review of the JLPT Dashboard remains worthwhile: summary cards, N5–N1 rows, weak categories, activity chart, local phrase deck.
 4. Add user study data (Vault words/cards or practice attempts) to verify live dashboard reconciliation.
 5. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.

@@ -10,7 +10,7 @@ Branch:          master
 HEAD at writing: 9fda662  docs: sync phase 7 jlpt dashboard status (pre-Phase 8)
 Latest feature:  ea23ad3  feat: implement phase 7 jlpt dashboard
 Author identity: Abhii505 <195654307+Abhii505@users.noreply.github.com>
-Working tree:    Phase 8 code committed as 05a433f; docs/report sync follows
+Working tree:    clean; Phase 8 code 05a433f and docs/report pushed
 Report status:   Phase 7 snapshot; Phase 8 addendum at the end supersedes stale claims.
 
 IMPORTANT UPDATE (same day): Phase 8 was implemented after the main body of
@@ -2420,7 +2420,7 @@ committed as 05a433f, but it is not yet browser-reviewed.
 Recommended immediate sequence:
 
   1. Review Phase 8 in a live browser with providers enabled and disabled.
-  2. Push the Phase 8 code and docs sync.
+  2. Verify origin/master matches local master.
   3. Add a small amount of real study data and manually review the dashboard.
   4. Only then consider browser companion, more JLPT levels, packaging, or sync.
 
@@ -2429,8 +2429,8 @@ PHASE 8 ADDENDUM (current status after the main report)
 ================================================================================
 
 This addendum supersedes stale statements in the main body. Phase 8 code is
-committed as 05a433f; this report and the docs sync are committed immediately
-after it.
+committed and pushed as 05a433f; this report and the docs sync are also
+committed and pushed.
 
 1. FRESH MIGRATIONS ARE FIXED
    - 0005_sentence_lab now adds/drops sentence_tokens.pos only when it is
@@ -2473,7 +2473,7 @@ after it.
 4. REMAINING WORK
    - Manual browser review of both enrichment panels, cached badge, disabled
      provider errors, and attribution.
-   - Push the Phase 8 code and this docs sync.
+   - Verify origin/master matches local master.
    - Add real study data and manually validate the JLPT Dashboard numbers.
    - Phase 9 is not started.
 
