@@ -16,7 +16,13 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("ALTER TABLE sentence_tokens ADD COLUMN pos VARCHAR(64)")
+    bind = op.get_bind()
+    columns = {
+        row[1]
+        for row in bind.exec_driver_sql("PRAGMA table_info(sentence_tokens)").fetchall()
+    }
+    if "pos" not in columns:
+        op.execute("ALTER TABLE sentence_tokens ADD COLUMN pos VARCHAR(64)")
     op.execute("CREATE INDEX IF NOT EXISTS ix_sentences_lang ON sentences(lang)")
     op.execute(
         "CREATE INDEX IF NOT EXISTS ix_sentence_tokens_entry_id "
@@ -37,4 +43,10 @@ def downgrade() -> None:
     op.execute("DROP INDEX IF EXISTS ix_sentence_tokens_lemma")
     op.execute("DROP INDEX IF EXISTS ix_sentence_tokens_entry_id")
     op.execute("DROP INDEX IF EXISTS ix_sentences_lang")
-    op.execute("ALTER TABLE sentence_tokens DROP COLUMN pos")
+    bind = op.get_bind()
+    columns = {
+        row[1]
+        for row in bind.exec_driver_sql("PRAGMA table_info(sentence_tokens)").fetchall()
+    }
+    if "pos" in columns:
+        op.execute("ALTER TABLE sentence_tokens DROP COLUMN pos")

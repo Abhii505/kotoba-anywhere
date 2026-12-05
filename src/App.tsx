@@ -44,6 +44,75 @@ interface SearchResponse {
   results: SearchResult[];
 }
 
+interface ProviderStatus {
+  name: string;
+  label: string;
+  enabled: boolean;
+  capabilities: string[];
+  attribution: string;
+  license: string;
+  base_url: string;
+  cache_ttl_seconds: number;
+  notes: string;
+  cache_entries: number;
+  last_fetched_at: string | null;
+}
+
+interface ProviderSense {
+  glosses: string[];
+  pos: string[];
+  misc: string | null;
+  xref: string | null;
+  language: string | null;
+}
+
+interface ProviderWord {
+  id: string;
+  text: string;
+  reading: string | null;
+  common: boolean;
+  jlpt: string | null;
+  meanings: string[];
+  pos: string[];
+  senses: ProviderSense[];
+  pitch: Array<Record<string, unknown>>;
+  tags: string[];
+}
+
+interface ProviderKanji {
+  literal: string;
+  meanings: string[];
+  stroke_count: number | null;
+  on_readings: string[];
+  kun_readings: string[];
+  grade: number | null;
+  jlpt: string | null;
+  frequency: number | null;
+  radical: string | null;
+  parts: string[];
+  similar_kanji: string[];
+}
+
+interface ProviderWordResponse {
+  provider: string;
+  query: string;
+  attribution: string;
+  license: string;
+  cached: boolean;
+  words: ProviderWord[];
+  pages: number | null;
+  current_page: number | null;
+}
+
+interface ProviderKanjiResponse {
+  provider: string;
+  query: string;
+  attribution: string;
+  license: string;
+  cached: boolean;
+  kanji: ProviderKanji[];
+}
+
 interface KanjiComponent {
   component: string;
   kind: string;
@@ -860,7 +929,7 @@ function DictionaryView() {
           </div>
           <aside className="sticky top-6">
             {selected ? (
-              <DictionaryDetail entry={selected} />
+              <DictionaryDetail key={selected.id} entry={selected} />
             ) : (
               <div className="text-deck-muted text-sm">Select a result.</div>
             )}
@@ -872,6 +941,48 @@ function DictionaryView() {
 }
 
 function DictionaryDetail({ entry }: { entry: SearchResult }) {
+  const [providers, setProviders] = useState<ProviderStatus[]>([]);
+  const [provider, setProvider] = useState('jotoba');
+  const [enrichment, setEnrichment] = useState<ProviderWordResponse | null>(null);
+  const [enriching, setEnriching] = useState(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const query = headline(entry);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/providers')
+      .then((response) => (response.ok ? (response.json() as Promise<ProviderStatus[]>) : []))
+      .then((data) => {
+        if (cancelled) return;
+        setProviders(data);
+        const first = data.find((item) => item.enabled && item.capabilities.includes('word'));
+        if (first) setProvider(first.name);
+      })
+      .catch(() => {
+        if (!cancelled) setProviders([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runEnrichment = async () => {
+    setEnriching(true);
+    setProviderError(null);
+    try {
+      const data = await apiRequest<ProviderWordResponse>(
+        `/api/providers/word?q=${encodeURIComponent(query)}&provider=${encodeURIComponent(provider)}&limit=5`,
+      );
+      setEnrichment(data);
+    } catch (error) {
+      setProviderError(error instanceof Error ? error.message : 'External lookup failed.');
+    } finally {
+      setEnriching(false);
+    }
+  };
+
+  const wordProviders = providers.filter((item) => item.capabilities.includes('word'));
+
   return (
     <div className="bg-deck-surface border border-deck-border rounded-xl p-5">
       <div className="flex items-baseline justify-between gap-2 flex-wrap">
@@ -915,6 +1026,62 @@ function DictionaryDetail({ entry }: { entry: SearchResult }) {
       {entry.jlpt && (
         <div className="mt-4 pt-3 border-t border-deck-border text-xs text-status-seen">{entry.jlpt}</div>
       )}
+
+      <div className="mt-4 pt-3 border-t border-deck-border space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div className="text-[10px] uppercase tracking-widest text-deck-muted">External enrichment</div>
+            <div className="text-[11px] text-deck-muted">Optional; local results stay primary.</div>
+          </div>
+          <div className="flex gap-2">
+            <select
+              value={provider}
+              onChange={(event) => setProvider(event.target.value)}
+              className="bg-deck-bg border border-deck-border rounded px-2 py-1.5 text-xs text-deck-text"
+            >
+              {wordProviders.length === 0 && <option value="jotoba">Jotoba</option>}
+              {wordProviders.map((item) => (
+                <option key={item.name} value={item.name} disabled={!item.enabled}>
+                  {item.label}{item.enabled ? '' : ' (off)'}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={runEnrichment}
+              disabled={enriching}
+              className="px-3 py-1.5 rounded bg-deck-bg border border-deck-border text-xs text-deck-text hover:border-[#555] disabled:opacity-50"
+            >
+              {enriching ? 'Checking...' : 'Enrich'}
+            </button>
+          </div>
+        </div>
+
+        {providerError && <div className="text-xs text-red-400">{providerError}</div>}
+
+        {enrichment && (
+          <div className="space-y-2">
+            {enrichment.words.length === 0 ? (
+              <p className="text-xs text-deck-muted">No external results.</p>
+            ) : (
+              enrichment.words.map((word) => (
+                <div key={`${word.id}-${word.text}`} className="bg-deck-bg border border-deck-border rounded-lg p-3">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="font-jp text-base">{word.text}</span>
+                    {word.reading && <span className="text-xs text-deck-muted font-jp">{word.reading}</span>}
+                    {word.jlpt && <span className="text-[10px] text-status-seen">{word.jlpt}</span>}
+                    {word.common && <span className="text-[10px] text-deck-muted">common</span>}
+                  </div>
+                  <p className="text-xs text-deck-text mt-1">{word.meanings.slice(0, 3).join('; ')}</p>
+                </div>
+              ))
+            )}
+            <p className="text-[10px] text-deck-muted">
+              {enrichment.cached ? 'Cached · ' : ''}{enrichment.attribution}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -991,6 +1158,24 @@ function KanjiDetail({ literal }: { literal: string }) {
   const [words, setWords] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [enrichment, setEnrichment] = useState<ProviderKanjiResponse | null>(null);
+  const [enriching, setEnriching] = useState(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
+
+  const runEnrichment = async () => {
+    setEnriching(true);
+    setProviderError(null);
+    try {
+      const data = await apiRequest<ProviderKanjiResponse>(
+        `/api/providers/kanji/${encodeURIComponent(literal)}?provider=jotoba`,
+      );
+      setEnrichment(data);
+    } catch (err) {
+      setProviderError(err instanceof Error ? err.message : 'External lookup failed.');
+    } finally {
+      setEnriching(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1108,6 +1293,59 @@ function KanjiDetail({ literal }: { literal: string }) {
             </div>
           </section>
         )}
+
+        <section>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-3 border-b border-deck-border pb-1">
+            <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest">
+              External enrichment
+            </h3>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-deck-muted">Optional; local data stays primary.</span>
+              <button
+                type="button"
+                onClick={runEnrichment}
+                disabled={enriching}
+                className="px-3 py-1.5 rounded bg-deck-surface border border-deck-border text-xs text-deck-text hover:border-[#555] disabled:opacity-50"
+              >
+                {enriching ? 'Checking...' : 'Enrich with Jotoba'}
+              </button>
+            </div>
+          </div>
+          {providerError && <div className="text-xs text-red-400 mb-2">{providerError}</div>}
+          {enrichment ? (
+            enrichment.kanji.length === 0 ? (
+              <p className="text-sm text-deck-muted">No external kanji result.</p>
+            ) : (
+              <div className="space-y-3">
+                {enrichment.kanji.map((item) => (
+                  <div key={item.literal} className="bg-deck-surface border border-deck-border rounded-lg p-3 space-y-2">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="text-2xl font-jp">{item.literal}</span>
+                      {item.stroke_count != null && <span className="text-xs text-deck-muted">{item.stroke_count} strokes</span>}
+                      {item.jlpt && <span className="text-[10px] text-status-seen">{item.jlpt}</span>}
+                    </div>
+                    <p className="text-sm">{item.meanings.join('; ') || 'No external meaning.'}</p>
+                    {(item.on_readings.length > 0 || item.kun_readings.length > 0 || item.parts.length > 0) && (
+                      <div className="space-y-1">
+                        <ReadingRow label="On" values={item.on_readings} />
+                        <ReadingRow label="Kun" values={item.kun_readings} />
+                        <ReadingRow label="Parts" values={item.parts} />
+                      </div>
+                    )}
+                    {item.similar_kanji.length > 0 && (
+                      <p className="text-xs text-deck-muted">Similar: {item.similar_kanji.join(' · ')}</p>
+                    )}
+                  </div>
+                ))}
+                <p className="text-[10px] text-deck-muted">
+                  {enrichment.cached ? 'Cached · ' : ''}{enrichment.attribution}
+                </p>
+              </div>
+            )
+          ) : (
+            <p className="text-sm text-deck-muted">Click enrich to query Jotoba without affecting local results.</p>
+          )}
+        </section>
 
         <section>
           <h3 className="text-xs font-semibold text-deck-muted uppercase tracking-widest mb-3 border-b border-deck-border pb-1">

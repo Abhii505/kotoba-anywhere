@@ -439,3 +439,75 @@ class SentenceExtractOut(BaseModel):
     existing: int
     total: int
     words: list[str] = Field(default_factory=list)
+
+class ProviderStatusOut(BaseModel):
+    name: str
+    label: str
+    enabled: bool
+    capabilities: list[str] = Field(default_factory=list)
+    attribution: str
+    license: str
+    base_url: str
+    cache_ttl_seconds: int
+    notes: str = ""
+    cache_entries: int = 0
+    last_fetched_at: str | None = None
+
+
+class ProviderSenseOut(BaseModel):
+    glosses: list[str] = Field(default_factory=list)
+    pos: list[str] = Field(default_factory=list)
+    misc: str | None = None
+    xref: str | None = None
+    language: str | None = None
+
+
+class ProviderWordOut(BaseModel):
+    id: str
+    text: str
+    reading: str | None = None
+    common: bool = False
+    jlpt: str | None = None
+    meanings: list[str] = Field(default_factory=list)
+    pos: list[str] = Field(default_factory=list)
+    senses: list[ProviderSenseOut] = Field(default_factory=list)
+    pitch: list[dict[str, Any]] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+
+
+class ProviderKanjiOut(BaseModel):
+    literal: str
+    meanings: list[str] = Field(default_factory=list)
+    stroke_count: int | None = None
+    on_readings: list[str] = Field(default_factory=list)
+    kun_readings: list[str] = Field(default_factory=list)
+    grade: int | None = None
+    jlpt: str | None = None
+    frequency: int | None = None
+    radical: str | None = None
+    parts: list[str] = Field(default_factory=list)
+    similar_kanji: list[str] = Field(default_factory=list)
+
+
+class ProviderWordResponse(BaseModel):
+    provider: str
+    query: str
+    attribution: str
+    license: str
+    cached: bool = False
+    words: list[ProviderWordOut] = Field(default_factory=list)
+    pages: int | None = None
+    current_page: int | None = None
+
+
+class ProviderKanjiResponse(BaseModel):
+    provider: str
+    query: str
+    attribution: str
+    license: str
+    cached: bool = False
+    kanji: list[ProviderKanjiOut] = Field(default_factory=list)
+
+
+class ProviderCacheClearOut(BaseModel):
+    cleared: int
