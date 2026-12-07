@@ -5,9 +5,9 @@
 | | |
 |---|---|
 | **Last updated** | 2026-12-07 |
-| **Current phase** | Phase 9A/9B (guided roadmap foundation) — **committed and pushed as `394933d`**. Phase 8 (`05a433f`), Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
-| **Next phase** | Phase 9C is not started. It is blocked on source/licensing decisions for N4–N2 grammar, reading, and listening content, and on a verified N-level mapping for kanji. Review Phase 9A/9B in the browser first. |
-| **Halt point** | Phase 9A/9B adds the guided roadmap backend (`/api/roadmap`, `/api/roadmap/today`, plan/progress endpoints), migration `0007_roadmap_progress`, and the Today/Roadmap/Onboarding UI in `src/App.tsx`. It is committed and pushed as `394933d`. 63 backend tests, lint, and build pass. Real DB is upgraded to `0007_roadmap_progress`; roadmap GET smoke checks return 200. N4–N2 remain visible as honest availability gaps; no fake content or hard level locking. |
+| **Current phase** | Phase 9A/9B (guided roadmap foundation) — **committed and pushed as `394933d`; browser review passed on 2026-12-07 using a disposable DB copy**. Phase 8 (`05a433f`), Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
+| **Next phase** | Phase 9C is not started. It is blocked on source/licensing decisions for N4–N2 grammar, reading, and listening content, and on a verified N-level mapping for kanji. Manual browser review of Phase 8 remains pending. |
+| **Halt point** | Phase 9A/9B adds the guided roadmap backend (`/api/roadmap`, `/api/roadmap/today`, plan/progress endpoints), migration `0007_roadmap_progress`, and the Today/Roadmap/Onboarding UI in `src/App.tsx`. It is committed and pushed as `394933d`. 63 backend tests, lint, and build pass. Real DB is upgraded to `0007_roadmap_progress`; roadmap GET smoke checks return 200. N4–N2 remain visible as honest availability gaps; no fake content or hard level locking. Manual browser review passed: onboarding, plan persistence, N4 **Make active** + Today gap, N5 switch back, sentence check-in, and practice deep-linking. The review used a disposable DB copy; no code defect was found. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,7 +16,7 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 is committed and pushed as `05a433f`. Phase 9A/9B is committed and pushed as `394933d`; docs synced at `bb7c6ca`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 is committed and pushed as `05a433f`. Phase 9A/9B is committed and pushed as `394933d`; docs synced at `bb7c6ca` and marked pushed at `fa2fe44`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~279 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`. Tatoeba `.tsv.bz2` files live in `backend/data/tatoeba/` (git-ignored). OpenJLPT `n5.json`–`n1.json` live in `backend/data/openjlpt/` (git-ignored).
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
@@ -117,6 +117,7 @@
 5. **UI** — `src/App.tsx` adds `OnboardingModal`, `TodayView`, and `RoadmapView`; Today is the default view. It shows tasks, streak, sentence check-in, level gaps, plan editing, and **Make active**. Practice tasks deep-link into the selected N5 test via `PracticeView`'s `initialTestId`.
 6. **Honest gating** — N5 is a working vertical slice; N4–N2 are visible with gap labels (`practice_only`, `unclear`, `missing`) instead of invented content. Readiness is advisory, not a hard lock.
 7. **Tests** — `tests/test_roadmap_api.py` covers plan defaults/updates, progress upsert/reset, level aggregation, Today tasks, and unknown levels. `tests/test_migrations.py` expects `roadmap_progress` and `0007_roadmap_progress`. Suite: **63 passed**.
+8. **Browser review** — first-run onboarding appeared after clearing only the disposable review DB; starting the N5 plan persisted `roadmap_active_level=N5`, `roadmap_daily_minutes=20`, and an empty target date. Roadmap showed N5 active with honest N4–N2 gap labels; N4 **Make active** switched Today to N4 with a practice gap, and switching back to N5 restored the N5 plan. Sentence check-in persisted, and Today's practice **Open** deep-linked to `JLPT N5 – Listening Exercise 41`. Review DB: `D:\npm-temp\opencode\kotoba-review.db`; the real DB was untouched.
 
 ## Verified behaviour
 
@@ -135,6 +136,7 @@
 - Provider disabled path: `KOTOBA_PROVIDER_JISHO_ENABLED=0` returns 409 with no external call.
 - Dashboard smoke (real DB): `/api/stats/summary` returns 30 activity days, 0 reviews/attempts, 7,687 labeled entries; `/api/stats/jlpt` returns N5 669 / N4 626 / N3 1,628 / N2 1,726 / N1 3,038 dictionary words and 126 N5 practice tests.
 - Roadmap smoke (real DB after `0007`): `/api/roadmap`, `/api/roadmap/today`, and `/api/roadmap/levels/N5` return 200; N5 reports `content_status=partial`, 669 vocabulary words, 4,051 linked sentences, and 0 tracked progress. Plan defaults to `N5` / `20` minutes / not onboarded.
+- Roadmap browser review (disposable DB copy): onboarding → N5 plan → Roadmap gap labels → N4 **Make active** → Today N4 gap → back to N5 → sentence check-in → practice deep-link all passed. The review DB ended at `N5` / `20` / empty target with one completed `N5` `sentences` check-in for `2026-12-07`; the practice view showed `JLPT N5 – Listening Exercise 41` selected.
 - SRS smoke (real DB): `cards=0 due=0 target=20 queue=0`.
 - N5 import smoke: 126 tests imported, 0 skipped, 0 errors; 988 question blocks, 220 audio, 266 images; category counts 26/24/19/43/14; 0 malformed question blocks. Reading and early listening sets have 5–10 questions each.
 - Practice API smoke: list returns 126 tests with correct category counts; detail returns blocks without answers; submit/attempt flow covered by tests.
@@ -146,8 +148,8 @@
 - **Phase 6 is committed and pushed (`afd3b45`).** Migration `0005_sentence_lab` is applied; the real DB has 5,000 Japanese sentences.
 - **Phase 7 is committed and pushed (`ea23ad3`).** OpenJLPT labels are applied to the real DB; 52 tests, lint, and build passed.
 - **Phase 8 code is committed as `05a433f`.** Provider abstraction, cache, Jotoba/Jisho adapters, `/api/providers/*`, opt-in UI, migration fix, and `0006_provider_cache` are present; 60 tests, lint, and build pass. Real DB is at `0006_provider_cache` and the provider cache was cleared after smoke testing.
-- **Phase 9A/9B is committed and pushed as `394933d`.** Guided roadmap backend, `0007_roadmap_progress`, Today/Roadmap/Onboarding UI, and practice deep-linking are present; 63 tests, lint, and build pass. Real DB is at `0007_roadmap_progress`; roadmap GET smoke checks return 200. No roadmap progress has been recorded yet, and onboarding is still pending.
-- Phase 8 and Phase 9A/9B UI have not been manually reviewed in a live browser yet. Check enrichment with providers enabled/disabled, first-run onboarding, Today tasks, roadmap plan editing, **Make active**, and practice deep-linking.
+- **Phase 9A/9B is committed and pushed as `394933d`.** Guided roadmap backend, `0007_roadmap_progress`, Today/Roadmap/Onboarding UI, and practice deep-linking are present; 63 tests, lint, and build pass. Real DB is at `0007_roadmap_progress`; roadmap GET smoke checks return 200. Manual browser review passed on a disposable DB copy; no code defect was found, and the real DB was not mutated by the review.
+- Phase 8 UI has not been manually reviewed in a live browser yet. Check enrichment with providers enabled/disabled, the cached badge, disabled-provider errors, and attribution. Phase 9A/9B browser review is complete.
 - Phase 9C content expansion is not started. It is blocked on N4–N2 grammar/reading/listening source and licence decisions, and on a verified kanji N-level mapping; do not invent content or hard-lock levels.
 - `backend/data/tatoeba/`, the `.bz2` exports, and `backend/data/openjlpt/` are git-ignored. Only the 5,000-sentence Tatoeba sample is imported; use `--limit 0` for the full export.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
@@ -159,12 +161,11 @@
 
 ## Next action
 
-1. Manual browser review of Phase 9A/9B: first-run onboarding, Today tasks, sentence check-in, roadmap plan editing, **Make active**, N4–N2 gap labels, and practice deep-linking.
-2. Verify `origin/master` matches local `master`; the Phase 9 code and docs are pushed.
-3. Manual browser review of Phase 8: Dictionary enrich (Jotoba/Jisho), Kanji enrich (Jotoba), cached badge, disabled-provider errors, and attribution.
-4. Manual browser review of the JLPT Dashboard remains worthwhile: summary cards, N5–N1 rows, weak categories, activity chart, local phrase deck.
-5. Before Phase 9C, decide N4–N2 content sources/licences and a verified kanji N-level mapping.
-6. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
+1. Manual browser review of Phase 8: Dictionary enrich (Jotoba/Jisho), Kanji enrich (Jotoba), cached badge, disabled-provider errors, and attribution.
+2. Manual browser review of the JLPT Dashboard remains worthwhile: summary cards, N5–N1 rows, weak categories, activity chart, local phrase deck.
+3. Before Phase 9C, decide N4–N2 content sources/licences and a verified kanji N-level mapping.
+4. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
+5. Verify `origin/master` matches local `master` after pushing the review update.
 
 ## Commands
 
@@ -217,3 +218,4 @@ npm run build
 | 2026-12-03 | Phase 7 JLPT Dashboard: OpenJLPT importer/CLI, 7,687 dictionary entries labeled N5–N1, `/api/stats/summary` + `/api/stats/jlpt`, dashboard UI with streak/accuracy/weak categories/30-day activity, 5 new tests (52 total). Committed as `ea23ad3` and pushed. |
 | 2026-12-03 | Phase 8 External enrichment (code `05a433f`): provider abstraction, TTL cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji UI, fresh-migration fix, `0006_provider_cache`, 8 new tests (60 total). |
 | 2026-12-07 | Phase 9A/9B guided roadmap (code `394933d`): plan/progress services, `RoadmapProgress` + `0007_roadmap_progress`, `/api/roadmap` endpoints, Today/Roadmap/Onboarding UI, practice deep-linking, honest N4–N2 gaps, 63 tests. Real DB migrated; roadmap GET smoke passes. |
+| 2026-12-07 | Phase 9A/9B manual browser review passed on a disposable DB copy: onboarding/plan persistence, N5↔N4 **Make active**, Today gap labels, sentence check-in, and practice deep-link. No code defect found; real DB untouched. Review result recorded in this file. |
