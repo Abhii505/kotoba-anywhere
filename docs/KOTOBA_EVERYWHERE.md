@@ -6,7 +6,7 @@
 | **Date** | 2026-11-28 (audit); updated 2026-12-07 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed; Phase 9A/9B code at `394933d` |
+| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed; Phase 9A/9B code at `394933d`, docs synced at `bb7c6ca` |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.
