@@ -6,7 +6,7 @@ Read this first in every new session. It is the durable memory for this project.
 
 Evolution of **Kotoba Deck** (React 19 + TypeScript + Vite + Tailwind, localStorage) into **Kotoba Everywhere**, a Japanese learning platform.
 
-- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`, docs `3354c58`/`5925393`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. The N5 Practice Tests side track (JTest4You importer, `/api/practice/*`, N5 Tests UI, 126 imported tests) is committed as `f386e0f` and pushed. **Phase 6 (Sentence Laboratory) is committed and pushed as `afd3b45`:** Tatoeba importer, Sudachi tokenizer with furigana/dictionary links, `/api/sentences/*`, migration `0005_sentence_lab`, Sentence Lab UI, 47 tests, lint/build green, 5,000 Japanese sentences imported. **Phase 7 (JLPT Dashboard) is committed and pushed as `ea23ad3`:** OpenJLPT N5–N1 labels (7,687 entries), `ingest-jlpt` CLI, `/api/stats/summary` + `/api/stats/jlpt`, dashboard UI, 52 tests, lint/build green. **Phase 8 (External enrichment) is committed and pushed as `05a433f`:** provider abstraction, provider cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji enrichment UI, fresh-migration fix (`0005` guard + `0006_provider_cache`), 60 tests, lint/build green. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
+- **Status:** Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`, docs `3354c58`/`5925393`) are committed and pushed. Phase 5 adds deterministic SM-2, card queue, 4 ratings, review history, daily target, and the Flashcards UI. The N5 Practice Tests side track (JTest4You importer, `/api/practice/*`, N5 Tests UI, 126 imported tests) is committed as `f386e0f` and pushed. **Phase 6 (Sentence Laboratory) is committed and pushed as `afd3b45`:** Tatoeba importer, Sudachi tokenizer with furigana/dictionary links, `/api/sentences/*`, migration `0005_sentence_lab`, Sentence Lab UI, 47 tests, lint/build green, 5,000 Japanese sentences imported. **Phase 7 (JLPT Dashboard) is committed and pushed as `ea23ad3`:** OpenJLPT N5–N1 labels (7,687 entries), `ingest-jlpt` CLI, `/api/stats/summary` + `/api/stats/jlpt`, dashboard UI, 52 tests, lint/build green. **Phase 8 (External enrichment) is committed and pushed as `05a433f`:** provider abstraction, provider cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji enrichment UI, fresh-migration fix (`0005` guard + `0006_provider_cache`), 60 tests, lint/build green. **Phase 9A/9B (Guided roadmap foundation) is committed and pushed as `394933d`:** plan/progress services, `RoadmapProgress` + `0007_roadmap_progress`, `/api/roadmap/*`, Today/Roadmap/Onboarding UI, practice deep-linking, honest N4–N2 availability gaps, 63 tests, lint/build green. Phase 9C content expansion is not started and needs source/licence decisions. Legacy browser progress was not auto-imported; the Vault has an explicit import button.
 - **Halt point + next action:** `docs/SESSION_STATE.md`
 - **Full report:** `docs/KOTOBA_EVERYWHERE.md`
 
@@ -21,8 +21,8 @@ Do **not** re-run the audit or the rae captures unless the user asks; the verifi
 ## Hard rules
 
 - **Preserve user data.** The real data is in browser `localStorage` (`kotoba_vocab`, `kotoba_dict_cache`). The user must export `kotoba_deck_backup.json` from the app before any migration.
-- **Phases 1A–8 are committed and pushed; Phase 8 code is `05a433f`.** Do not start Phase 9 or later without explicit approval.
-- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`), the N5 side track (`f386e0f`), Phase 6 (`afd3b45`), and Phase 7 (`ea23ad3`) are committed and pushed. Phase 8 is committed and pushed as `05a433f`. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
+- **Phases 1A–9B are committed and pushed; Phase 9A/9B code is `394933d`.** Do not start Phase 9C or later without explicit approval.
+- **Never commit, amend, or push unless the user explicitly asks.** Baseline `65d314d`, Phases 1A–5 (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`), the N5 side track (`f386e0f`), Phase 6 (`afd3b45`), Phase 7 (`ea23ad3`), and Phase 8 (`05a433f`) are committed and pushed. Phase 9A/9B is committed and pushed as `394933d`. All commits must use `Abhii505 <195654307+Abhii505@users.noreply.github.com>`.
 - **Update durable docs after every commit/push without asking.** Keep `docs/SESSION_STATE.md`, `AGENTS.md`, and status lines in `README.md`/`docs/KOTOBA_EVERYWHERE.md` current, then commit and push the doc update automatically.
 - **Local-first.** JMdict/KANJIDIC2/Tatoeba/KanjiVG in SQLite. External APIs are optional enrichment, never a core dependency.
 - **Never ship** the `api.allorigins.win` CORS proxy or hard-coded session cookies.
@@ -63,7 +63,7 @@ Generated clients: `~/.reverse-api/runs/scripts/<run_id>/api_client.py`.
 Set-Location 'E:\trying apis\KOTOBA DECK\kotoba-deck'
 npm run dev                 # frontend on localhost:5173
 npm run backend             # API on 127.0.0.1:8000 (Vite proxies /api)
-npm run backend:test        # pytest (60 tests)
+npm run backend:test        # pytest (63 tests)
 npm run lint
 npm run build
 
@@ -84,4 +84,4 @@ reverse-api-engineer agent -p "<goal>" -u "<url>" --dry-run --headless
 
 ## Next action
 
-See `docs/SESSION_STATE.md` → **Next action**. Phase 8 external enrichment is committed and pushed as `05a433f`. Do not start Phase 9 without explicit approval.
+See `docs/SESSION_STATE.md` → **Next action**. Phase 9A/9B guided roadmap is committed and pushed as `394933d`. Do not start Phase 9C without explicit approval; it is blocked on N4–N2 source/licence decisions and verified kanji N-level mapping.

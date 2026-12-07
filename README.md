@@ -3,7 +3,7 @@
 > **Project docs:** this repo is being evolved into **Kotoba Everywhere**. Start with
 > [`AGENTS.md`](AGENTS.md), then [`docs/SESSION_STATE.md`](docs/SESSION_STATE.md) and
 > [`docs/KOTOBA_EVERYWHERE.md`](docs/KOTOBA_EVERYWHERE.md).
-> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`). N5 Practice Tests (126 JTest4You tests) are committed as `f386e0f`. Phase 6 (Sentence Laboratory: Tatoeba, Sudachi, `/api/sentences/*`, Sentence Lab UI) is committed as `afd3b45`. Phase 7 (JLPT Dashboard: OpenJLPT labels, `/api/stats/*`, dashboard UI) is committed as `ea23ad3`. Phase 8 (optional Jotoba/Jisho enrichment, `/api/providers/*`, provider cache, migration `0006_provider_cache`) is committed and pushed as `05a433f`.
+> Status: Phases 1A–5 committed and pushed (`6ab5b48`, `828e531`, `1fec8f5`, `90a6fd7`, `d531a53`). N5 Practice Tests (126 JTest4You tests) are committed as `f386e0f`. Phase 6 (Sentence Laboratory: Tatoeba, Sudachi, `/api/sentences/*`, Sentence Lab UI) is committed as `afd3b45`. Phase 7 (JLPT Dashboard: OpenJLPT labels, `/api/stats/*`, dashboard UI) is committed as `ea23ad3`. Phase 8 (optional Jotoba/Jisho enrichment, `/api/providers/*`, provider cache, migration `0006_provider_cache`) is committed and pushed as `05a433f`. Phase 9A/9B (guided roadmap: `/api/roadmap/*`, Today/Roadmap/Onboarding UI, migration `0007_roadmap_progress`, honest N4–N2 gaps) is committed and pushed as `394933d`.
 
 ## Run locally
 

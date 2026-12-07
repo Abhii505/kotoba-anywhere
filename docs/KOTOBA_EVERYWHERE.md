@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–7 implemented, committed, and pushed. Phase 8 External Enrichment is committed and pushed as `05a433f`. See `SESSION_STATE.md` for the live halt point. |
-| **Date** | 2026-11-28 (audit); updated 2026-12-03 |
+| **Status** | Phases 1A–9B implemented, committed, and pushed. Phase 8 External Enrichment is committed and pushed as `05a433f`; Phase 9A/9B Guided Roadmap is committed and pushed as `394933d`. Phase 9C content expansion is not started. See `SESSION_STATE.md` for the live halt point. |
+| **Date** | 2026-11-28 (audit); updated 2026-12-07 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed |
+| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed; Phase 9A/9B code at `394933d` |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.
@@ -399,6 +399,10 @@ Add `npm run test`, `npm run typecheck`, `pytest`, and a lint gate; enable `stri
 **Phase 7 — JLPT Dashboard**: N5–N1 stats, streaks, accuracy, weak categories. Reuse: `StatCard`. Acceptance: figures reconcile with review logs. Complexity: Medium. **Done** (`ea23ad3`) with OpenJLPT labels and `/api/stats/summary` + `/api/stats/jlpt`.
 
 **Phase 8 — External integrations**: Jisho/Jotoba adapters behind the provider interface, cache/limits; plan browser companion. Acceptance: adapters can be disabled with zero core impact. Complexity: Medium. **Done and committed as `05a433f`** with `/api/providers/*`, TTL cache, Jotoba word/kanji + Jisho word adapters, opt-in enrichment UI, and `0006_provider_cache`.
+
+**Phase 9A/9B — Guided roadmap foundation**: local plan/progress persistence, level availability aggregation, deterministic Today tasks, and a Today/Roadmap/Onboarding UI. Acceptance: the N5 vertical slice works from local data while N4–N2 gaps are explicit. Complexity: High. **Done and committed as `394933d`** with `/api/roadmap/*`, `0007_roadmap_progress`, practice deep-linking, and soft readiness gating.
+
+**Phase 9C — Content expansion**: fill N4–N2 grammar, reading, and listening plus verify kanji N-level mapping before claiming broader roadmap content. Not started; blocked on source/licence decisions.
 
 ---
 

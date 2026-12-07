@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-03 |
-| **Current phase** | Phase 8 (External enrichment) — **committed and pushed as `05a433f`**. Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
-| **Next phase** | Phase 9 is not started. Review Phase 8 in the browser, then choose the next phase explicitly. |
-| **Halt point** | Phase 8 provider abstraction, TTL cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji enrichment UI, fresh-migration fix, and migration `0006_provider_cache` are committed as `05a433f`. 60 backend tests, lint, and build pass. Real DB is upgraded to `0006_provider_cache`; provider cache is empty after smoke cleanup. No user vocab/cards/reviews/attempts yet. |
+| **Last updated** | 2026-12-07 |
+| **Current phase** | Phase 9A/9B (guided roadmap foundation) — **committed and pushed as `394933d`**. Phase 8 (`05a433f`), Phase 7 (`ea23ad3`), Phase 6 (`afd3b45`), Phase 5 (`d531a53`), and the N5 Practice Tests side track (`f386e0f`) are committed and pushed. |
+| **Next phase** | Phase 9C is not started. It is blocked on source/licensing decisions for N4–N2 grammar, reading, and listening content, and on a verified N-level mapping for kanji. Review Phase 9A/9B in the browser first. |
+| **Halt point** | Phase 9A/9B adds the guided roadmap backend (`/api/roadmap`, `/api/roadmap/today`, plan/progress endpoints), migration `0007_roadmap_progress`, and the Today/Roadmap/Onboarding UI in `src/App.tsx`. It is committed and pushed as `394933d`. 63 backend tests, lint, and build pass. Real DB is upgraded to `0007_roadmap_progress`; roadmap GET smoke checks return 200. N4–N2 remain visible as honest availability gaps; no fake content or hard level locking. |
 | **Full context** | `docs/KOTOBA_EVERYWHERE.md` |
 | **Rules for agents** | `AGENTS.md` (project root) and `E:\trying apis\AGENTS.md` |
 
@@ -16,12 +16,12 @@
 ## Where we are
 
 - Project: `E:\trying apis\KOTOBA DECK\kotoba-deck` (React 19 + TS + Vite + Tailwind).
-- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 is committed and pushed as `05a433f`.
+- Git repo initialized; baseline commit `65d314d` (`chore: baseline audit and handoff docs`). Phase 1A `6ab5b48`, Phase 2 `828e531`, Phase 3 `1fec8f5`, Phase 4 `90a6fd7`, and Phase 5 `d531a53` are committed and pushed to `origin/master`. All commits were re-authored to `Abhii505 <195654307+Abhii505@users.noreply.github.com>`. Phase 5 docs followed in `3354c58` and `5925393`; `master` was synced at `5925393` before the N5 side track. The N5 Practice Tests side track is committed as `f386e0f`; docs synced at `d0b13c6`. Phase 6 is committed as `afd3b45`; Phase 6 docs synced at `947eec2` and corrected at `806317d`. Phase 7 is committed as `ea23ad3`. Phase 8 is committed and pushed as `05a433f`. Phase 9A/9B is committed and pushed as `394933d`.
 - Backend: `backend/` FastAPI + SQLAlchemy 2 + Alembic + SQLite. Venv at `backend/.venv` (Python 3.12 via uv).
 - Dictionary DB: `backend/data/kotoba.db` (~279 MB, git-ignored), loaded from `JMdict_e.gz`, `kanjidic2.xml.gz`, and `kanjivg-all.zip`. Tatoeba `.tsv.bz2` files live in `backend/data/tatoeba/` (git-ignored). OpenJLPT `n5.json`–`n1.json` live in `backend/data/openjlpt/` (git-ignored).
 - Kanji data: 13,108 KANJIDIC2 entries; 6,431 base KanjiVG SVGs in `backend/data/kanjivg/` (git-ignored); 37,532 components; 505,645 word→kanji links.
-- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Dictionary**, **Kanji**, **Sentences**, **Vocabulary Vault**, **Flashcards**, and **N5 Tests** views are in the sidebar. The Sentence Lab shows token ruby, clickable dictionary links, translations, and one-click vocabulary extraction. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
-- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (60 tests) all pass. Migrations `0002_vocab_vault`, `0003_srs_cards`, `0004_practice_tests`, `0005_sentence_lab`, and `0006_provider_cache` are applied to the real DB. The real DB contains 126 imported N5 practice tests, 0 practice attempts, 10,659 sentence rows (5,000 Japanese + 5,659 English), 74,174 Japanese tokens, 5,737 sentence links, and 7,687 JLPT-labeled dictionary entries.
+- Frontend: `DictionaryPanel` calls local `/api/dict/search`; standalone **Today**, **Roadmap**, **Dictionary**, **Kanji**, **Sentences**, **Vocabulary Vault**, **Flashcards**, and **N5 Tests** views are in the sidebar. Today is the default view; first launch shows the onboarding modal. The Sentence Lab shows token ruby, clickable dictionary links, translations, and one-click vocabulary extraction. Phrase status clicks upsert to `/api/vocab` while still caching in `localStorage`. The allorigins/Jisho path is gone.
+- Quality: `strict` enabled; `npm run lint`, `npm run build`, and `npm run backend:test` (63 tests) all pass. Migrations `0002_vocab_vault`, `0003_srs_cards`, `0004_practice_tests`, `0005_sentence_lab`, `0006_provider_cache`, and `0007_roadmap_progress` are applied to the real DB. The real DB contains 126 imported N5 practice tests, 0 practice attempts, 10,659 sentence rows (5,000 Japanese + 5,659 English), 74,174 Japanese tokens, 5,737 sentence links, and 7,687 JLPT-labeled dictionary entries.
 
 ## What was done (Phase 1A)
 
@@ -108,6 +108,16 @@
 7. **Migration fix** — `0005_sentence_lab` now checks for the `pos` column before adding it; new migration `0006_provider_cache` adds a cache expiry index. A fresh `init-db` now reaches `0006_provider_cache`.
 8. **Tests** — `tests/test_migrations.py` upgrades an empty database to head; `tests/test_providers.py` covers status, Jotoba parsing/caching, Jisho parsing, disabled providers, unsupported kanji, unknown provider, and cache clearing. Suite: **60 passed**.
 
+## What was done (Phase 9A/9B — Guided roadmap, committed `394933d`)
+
+1. **Plan/settings** — roadmap plan persists in existing `settings` keys: `roadmap_active_level` (default `N5`), `roadmap_daily_minutes` (default `20`, clamped 5–240), and `roadmap_target_date` (empty = none). `onboarded` means `roadmap_active_level` exists.
+2. **Schema/migration** — `RoadmapProgress` stores `level`, `skill`, `item_key`, `status`, `note`, and `completed_at`, unique on `(level, skill, item_key)`. Migration `0007_roadmap_progress` is idempotent and applied to the real DB.
+3. **Aggregation** — `backend/app/services/roadmap.py` builds level cards with availability `available`, `practice_only`, `unclear`, or `missing`, honest gaps, soft readiness (`progress_percent >= 70` and no gap), deterministic Today tasks, sentence pick, progress upserts/resets, and a 20-check-in sentence goal.
+4. **API** — `backend/app/routers/roadmap.py` exposes `GET /api/roadmap`, `GET /api/roadmap/today`, `PUT /api/roadmap/plan`, `PATCH /api/roadmap/progress`, and `GET /api/roadmap/levels/{level}` (404 for unknown levels).
+5. **UI** — `src/App.tsx` adds `OnboardingModal`, `TodayView`, and `RoadmapView`; Today is the default view. It shows tasks, streak, sentence check-in, level gaps, plan editing, and **Make active**. Practice tasks deep-link into the selected N5 test via `PracticeView`'s `initialTestId`.
+6. **Honest gating** — N5 is a working vertical slice; N4–N2 are visible with gap labels (`practice_only`, `unclear`, `missing`) instead of invented content. Readiness is advisory, not a hard lock.
+7. **Tests** — `tests/test_roadmap_api.py` covers plan defaults/updates, progress upsert/reset, level aggregation, Today tasks, and unknown levels. `tests/test_migrations.py` expects `roadmap_progress` and `0007_roadmap_progress`. Suite: **63 passed**.
+
 ## Verified behaviour
 
 - Japanese lookup: `食べる` → 食べる; `たべる` → 食べる; `ネコ` → 猫; `語学校` → 日本語学校.
@@ -118,12 +128,13 @@
 - Sentence search: `猫` → 677 results; English `cats` → 1 result; sentence detail returns tokens, readings, translations, and linked entries.
 - Sentence linking: `きみ` → 君 (pronoun), not 気味; particle `に` is intentionally unlinked.
 - Tatoeba import (5,000): 5,000 Japanese sentences, 5,659 English translations, 5,737 links, 74,174 tokens, 34,532 linked tokens in ~25 s.
-- `npm run backend:test` → 60 passed.
+- `npm run backend:test` → 63 passed.
 - `npm run build` → succeeds; `npm run lint` → clean.
-- Alembic: `0006_provider_cache (head)`; a fresh `init-db` succeeds, the `sentence_tokens.pos` guard works, and the provider-cache expiry index exists in the real DB.
+- Alembic: `0007_roadmap_progress (head)`; a fresh `init-db` succeeds, the `sentence_tokens.pos` guard works, and both the provider-cache expiry index and `roadmap_progress` exist in the real DB.
 - Provider smoke (real network): Jotoba returned 2 words and 1 kanji for `猫`; Jisho returned 3 words. Test cache entries were cleared afterward.
 - Provider disabled path: `KOTOBA_PROVIDER_JISHO_ENABLED=0` returns 409 with no external call.
 - Dashboard smoke (real DB): `/api/stats/summary` returns 30 activity days, 0 reviews/attempts, 7,687 labeled entries; `/api/stats/jlpt` returns N5 669 / N4 626 / N3 1,628 / N2 1,726 / N1 3,038 dictionary words and 126 N5 practice tests.
+- Roadmap smoke (real DB after `0007`): `/api/roadmap`, `/api/roadmap/today`, and `/api/roadmap/levels/N5` return 200; N5 reports `content_status=partial`, 669 vocabulary words, 4,051 linked sentences, and 0 tracked progress. Plan defaults to `N5` / `20` minutes / not onboarded.
 - SRS smoke (real DB): `cards=0 due=0 target=20 queue=0`.
 - N5 import smoke: 126 tests imported, 0 skipped, 0 errors; 988 question blocks, 220 audio, 266 images; category counts 26/24/19/43/14; 0 malformed question blocks. Reading and early listening sets have 5–10 questions each.
 - Practice API smoke: list returns 126 tests with correct category counts; detail returns blocks without answers; submit/attempt flow covered by tests.
@@ -135,7 +146,9 @@
 - **Phase 6 is committed and pushed (`afd3b45`).** Migration `0005_sentence_lab` is applied; the real DB has 5,000 Japanese sentences.
 - **Phase 7 is committed and pushed (`ea23ad3`).** OpenJLPT labels are applied to the real DB; 52 tests, lint, and build passed.
 - **Phase 8 code is committed as `05a433f`.** Provider abstraction, cache, Jotoba/Jisho adapters, `/api/providers/*`, opt-in UI, migration fix, and `0006_provider_cache` are present; 60 tests, lint, and build pass. Real DB is at `0006_provider_cache` and the provider cache was cleared after smoke testing.
-- Phase 8 UI has not been manually reviewed in a live browser yet. The Dictionary/Kanji enrichment buttons are opt-in and should be checked with providers both enabled and disabled.
+- **Phase 9A/9B is committed and pushed as `394933d`.** Guided roadmap backend, `0007_roadmap_progress`, Today/Roadmap/Onboarding UI, and practice deep-linking are present; 63 tests, lint, and build pass. Real DB is at `0007_roadmap_progress`; roadmap GET smoke checks return 200. No roadmap progress has been recorded yet, and onboarding is still pending.
+- Phase 8 and Phase 9A/9B UI have not been manually reviewed in a live browser yet. Check enrichment with providers enabled/disabled, first-run onboarding, Today tasks, roadmap plan editing, **Make active**, and practice deep-linking.
+- Phase 9C content expansion is not started. It is blocked on N4–N2 grammar/reading/listening source and licence decisions, and on a verified kanji N-level mapping; do not invent content or hard-lock levels.
 - `backend/data/tatoeba/`, the `.bz2` exports, and `backend/data/openjlpt/` are git-ignored. Only the 5,000-sentence Tatoeba sample is imported; use `--limit 0` for the full export.
 - Legacy backup import was not auto-run. Browser statuses can be imported explicitly from the Vault; phrase status clicks now write to the DB.
 - KanjiVG variant diagrams (`-Kaisho`, `-VtLst`, etc.) are not imported; only the base SVG per character.
@@ -146,11 +159,12 @@
 
 ## Next action
 
-1. Manual browser review of Phase 8: Dictionary enrich (Jotoba/Jisho), Kanji enrich (Jotoba), cached badge, disabled-provider errors, and attribution.
-2. Verify `origin/master` matches local `master`; the Phase 8 code and docs are pushed.
-3. Manual browser review of the JLPT Dashboard remains worthwhile: summary cards, N5–N1 rows, weak categories, activity chart, local phrase deck.
-4. Add user study data (Vault words/cards or practice attempts) to verify live dashboard reconciliation.
-5. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
+1. Manual browser review of Phase 9A/9B: first-run onboarding, Today tasks, sentence check-in, roadmap plan editing, **Make active**, N4–N2 gap labels, and practice deep-linking.
+2. Verify `origin/master` matches local `master`; the Phase 9 code and docs are pushed.
+3. Manual browser review of Phase 8: Dictionary enrich (Jotoba/Jisho), Kanji enrich (Jotoba), cached badge, disabled-provider errors, and attribution.
+4. Manual browser review of the JLPT Dashboard remains worthwhile: summary cards, N5–N1 rows, weak categories, activity chart, local phrase deck.
+5. Before Phase 9C, decide N4–N2 content sources/licences and a verified kanji N-level mapping.
+6. Keep this file and the status lines in `AGENTS.md`/`README.md` current after every commit/push.
 
 ## Commands
 
@@ -184,6 +198,8 @@ npm run build
 - [ ] Optional manual JLPT override UI for words whose community level looks wrong.
 - [ ] First enrichment provider: Jotoba (recommended) or Jisho.
 - [x] localStorage → API cutover: DB is now the durable source; `localStorage` remains a cache/fallback.
+- [ ] Phase 9C N4–N2 content sources and licences for grammar, reading, and listening.
+- [ ] Verified kanji N-level mapping; current KANJIDIC2 JLPT labels use the old scale and remain `unclear` for roadmap readiness.
 
 ## Changelog
 
@@ -200,3 +216,4 @@ npm run build
 | 2026-12-02 | Phase 6 Sentence Laboratory: Sudachi tokenizer, Tatoeba importer, migration `0005_sentence_lab`, `/api/sentences/*`, Sentence Lab UI, POS-aware dictionary linking, 5 new tests (47 total), 5,000 Japanese sentences imported. Committed as `afd3b45` and pushed. |
 | 2026-12-03 | Phase 7 JLPT Dashboard: OpenJLPT importer/CLI, 7,687 dictionary entries labeled N5–N1, `/api/stats/summary` + `/api/stats/jlpt`, dashboard UI with streak/accuracy/weak categories/30-day activity, 5 new tests (52 total). Committed as `ea23ad3` and pushed. |
 | 2026-12-03 | Phase 8 External enrichment (code `05a433f`): provider abstraction, TTL cache, Jotoba word/kanji and Jisho word adapters, `/api/providers/*`, opt-in Dictionary/Kanji UI, fresh-migration fix, `0006_provider_cache`, 8 new tests (60 total). |
+| 2026-12-07 | Phase 9A/9B guided roadmap (code `394933d`): plan/progress services, `RoadmapProgress` + `0007_roadmap_progress`, `/api/roadmap` endpoints, Today/Roadmap/Onboarding UI, practice deep-linking, honest N4–N2 gaps, 63 tests. Real DB migrated; roadmap GET smoke passes. |
