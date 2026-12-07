@@ -392,6 +392,26 @@ class ProviderCache(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class RoadmapProgress(Base):
+    __tablename__ = "roadmap_progress"
+    __table_args__ = (
+        UniqueConstraint(
+            "level", "skill", "item_key", name="uq_roadmap_progress_level_skill_item"
+        ),
+        Index("ix_roadmap_progress_level", "level"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    level: Mapped[str] = mapped_column(String(8), nullable=False)
+    skill: Mapped[str] = mapped_column(String(32), nullable=False)
+    item_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="completed")
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
 class Setting(Base):
     __tablename__ = "settings"
 

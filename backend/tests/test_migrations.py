@@ -36,6 +36,7 @@ def test_alembic_upgrade_from_empty_database(tmp_path, monkeypatch):
             "reviews",
             "practice_tests",
             "provider_cache",
+            "roadmap_progress",
             "settings",
             "alembic_version",
         }.issubset(tables)
@@ -49,6 +50,6 @@ def test_alembic_upgrade_from_empty_database(tmp_path, monkeypatch):
             version = connection.exec_driver_sql(
                 "SELECT version_num FROM alembic_version"
             ).scalar_one()
-        assert version == "0006_provider_cache"
+        assert version == "0007_roadmap_progress"
     finally:
         engine.dispose()

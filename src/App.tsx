@@ -4,7 +4,65 @@ import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
 type WordStatus = 'new' | 'seen' | 'known';
-type ViewMode = 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice' | 'sentences';
+type ViewMode = 'today' | 'roadmap' | 'all' | 'new' | 'seen' | 'known' | 'stats' | 'study' | 'dictionary' | 'kanji' | 'vault' | 'flashcards' | 'practice' | 'sentences';
+
+type RoadmapLevelCode = 'N5' | 'N4' | 'N3' | 'N2';
+type RoadmapAction = 'practice' | 'vocabulary' | 'sentences' | 'flashcards' | 'none';
+
+interface RoadmapSkill {
+  skill: string;
+  label: string;
+  availability: 'available' | 'practice_only' | 'unclear' | 'missing';
+  available_count: number;
+  unit: string;
+  detail: string;
+  progress_percent: number | null;
+  progress_label: string | null;
+  action: RoadmapAction;
+}
+
+interface RoadmapLevel {
+  level: RoadmapLevelCode;
+  label: string;
+  active: boolean;
+  content_status: 'available' | 'partial' | 'gap';
+  progress_percent: number;
+  ready_to_advance: boolean;
+  summary: string;
+  gaps: string[];
+  skills: RoadmapSkill[];
+}
+
+interface RoadmapPlan {
+  active_level: RoadmapLevelCode;
+  daily_minutes: number;
+  target_date: string | null;
+  onboarded: boolean;
+}
+
+interface RoadmapTodayTask {
+  key: string;
+  kind: 'review' | 'vocabulary' | 'practice' | 'sentence';
+  title: string;
+  description: string;
+  count: number;
+  target: number | null;
+  unit: string;
+  status: 'available' | 'done' | 'gap';
+  action: RoadmapAction;
+  practice_test_id: number | null;
+  sentence_id: number | null;
+  sentence_translation: string | null;
+  details: Record<string, number>;
+}
+
+interface RoadmapToday {
+  date: string;
+  plan: RoadmapPlan;
+  streak: number;
+  tasks: RoadmapTodayTask[];
+  next_level: RoadmapLevelCode | null;
+}
 
 interface DictEntry {
   reading: string;
@@ -408,6 +466,379 @@ async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+const ROADMAP_LEVELS: RoadmapLevelCode[] = ['N5', 'N4', 'N3', 'N2'];
+
+const roadmapActionView = (action: RoadmapAction): ViewMode | null => {
+  if (action === 'practice') return 'practice';
+  if (action === 'vocabulary') return 'dictionary';
+  if (action === 'sentences') return 'sentences';
+  if (action === 'flashcards') return 'flashcards';
+  return null;
+};
+
+function roadmapBadge(status: 'available' | 'partial' | 'gap' | 'practice_only' | 'unclear' | 'missing' | 'done') {
+  const styles: Record<string, string> = {
+    available: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+    practice_only: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+    partial: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+    unclear: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
+    missing: 'bg-red-500/10 text-red-400 border-red-500/30',
+    gap: 'bg-red-500/10 text-red-400 border-red-500/30',
+    done: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  };
+  const labels: Record<string, string> = {
+    available: 'Available',
+    practice_only: 'Practice only',
+    partial: 'Partial',
+    unclear: 'Unclear mapping',
+    missing: 'Gap',
+    gap: 'Gap',
+    done: 'Done',
+  };
+  return <span className={`text-[10px] uppercase tracking-wider font-semibold border rounded px-2 py-0.5 ${styles[status]}`}>{labels[status]}</span>;
+}
+
+function RoadmapProgressBar({ value }: { value: number | null }) {
+  return (
+    <div className="h-1.5 rounded-full bg-deck-border overflow-hidden">
+      <div className="h-full rounded-full bg-deck-text/70 transition-all" style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }} />
+    </div>
+  );
+}
+
+function OnboardingModal({ plan, onSaved, onSkip }: { plan: RoadmapPlan; onSaved: (plan: RoadmapPlan) => void; onSkip: () => void }) {
+  const [level, setLevel] = useState<RoadmapLevelCode>(plan.active_level);
+  const [minutes, setMinutes] = useState(plan.daily_minutes);
+  const [targetDate, setTargetDate] = useState(plan.target_date ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const start = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await apiRequest<RoadmapPlan>('/api/roadmap/plan', {
+        method: 'PUT',
+        body: JSON.stringify({ active_level: level, daily_minutes: minutes, target_date: targetDate || null }),
+      });
+      onSaved(saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your plan.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-lg bg-deck-surface border border-deck-border rounded-2xl p-6 md:p-8 shadow-2xl">
+        <div className="flex items-start justify-between gap-4 mb-2">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">Kotoba Everywhere</p>
+            <h2 className="text-2xl font-semibold">Build your study path</h2>
+          </div>
+          <Target className="text-deck-muted" size={22} />
+        </div>
+        <p className="text-sm text-deck-muted mb-6">Start with one honest level. N4-N2 stay visible, but unavailable content is shown as a gap instead of invented lessons.</p>
+
+        <div className="space-y-4">
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-deck-muted">Starting level</span>
+            <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="mt-1.5 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-deck-muted">
+              {ROADMAP_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-deck-muted">Daily study time</span>
+            <div className="mt-1.5 flex items-center gap-3">
+              <input type="range" min={5} max={120} step={5} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="flex-1 accent-white" />
+              <span className="w-20 text-right text-sm tabular-nums">{minutes} min</span>
+            </div>
+          </label>
+          <label className="block">
+            <span className="text-xs uppercase tracking-wider text-deck-muted">Target date (optional)</span>
+            <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="mt-1.5 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-deck-muted" />
+          </label>
+        </div>
+
+        {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+        <div className="mt-7 flex items-center justify-between gap-3">
+          <button onClick={onSkip} className="text-sm text-deck-muted hover:text-deck-text transition-colors">Not now</button>
+          <button onClick={() => void start()} disabled={saving} className="bg-deck-text text-deck-bg rounded-lg px-4 py-2 text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity">
+            {saving ? 'Saving...' : 'Start roadmap'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TodayView({ onNavigate, onOpenOnboarding }: { onNavigate: (view: ViewMode, testId?: number) => void; onOpenOnboarding: () => void }) {
+  const [today, setToday] = useState<RoadmapToday | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [logging, setLogging] = useState(false);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    apiRequest<RoadmapToday>('/api/roadmap/today')
+      .then(setToday)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load today.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<RoadmapToday>('/api/roadmap/today')
+      .then((data) => {
+        if (!cancelled) setToday(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load today.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const logSentence = async (task: RoadmapTodayTask) => {
+    if (!today) return;
+    setLogging(true);
+    try {
+      await apiRequest('/api/roadmap/progress', {
+        method: 'PATCH',
+        body: JSON.stringify({ level: today.plan.active_level, skill: 'sentences', item_key: today.date, note: task.description }),
+      });
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not log the sentence.');
+    } finally {
+      setLogging(false);
+    }
+  };
+
+  if (loading && !today) {
+    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-deck-muted">Loading today...</p></div>;
+  }
+  if (!today) {
+    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-red-400">{error ?? 'Could not load today.'}</p></div>;
+  }
+
+  const openTask = (task: RoadmapTodayTask) => {
+    const target = roadmapActionView(task.action);
+    if (target) onNavigate(target, task.practice_test_id ?? undefined);
+  };
+
+  return (
+    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
+      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">{today.date}</p>
+          <h2 className="text-2xl font-semibold mb-1">Today in {today.plan.active_level}</h2>
+          <p className="text-sm text-deck-muted">One clear path. Real tasks only, with content gaps labelled honestly.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-deck-muted border border-deck-border rounded-lg px-3 py-2">{today.plan.daily_minutes} min/day</span>
+          <span className="text-xs text-deck-muted border border-deck-border rounded-lg px-3 py-2">{today.streak}-day streak</span>
+        </div>
+      </header>
+
+      {!today.plan.onboarded && (
+        <div className="mb-6 bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium text-amber-300">Your study plan is not set yet.</p>
+            <p className="text-xs text-amber-200/70 mt-1">Choose a level and daily time to make Today's targets purposeful.</p>
+          </div>
+          <button onClick={onOpenOnboarding} className="text-xs font-semibold border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 hover:bg-amber-500/10">Set plan</button>
+        </div>
+      )}
+
+      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+
+      <div className="grid gap-3">
+        {today.tasks.map((task) => {
+          const target = roadmapActionView(task.action);
+          return (
+            <div key={task.key} className={`bg-deck-surface border border-deck-border rounded-xl p-5 ${task.status === 'gap' ? 'opacity-75' : ''}`}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-medium">{task.title}</h3>
+                    {roadmapBadge(task.status)}
+                  </div>
+                  <p className={`text-sm ${task.kind === 'sentence' ? 'font-jp' : ''} text-deck-muted`}>{task.description}</p>
+                  {task.sentence_translation && <p className="text-xs text-deck-muted/70 mt-1">{task.sentence_translation}</p>}
+                  {task.kind === 'sentence' && task.details.goal && (
+                    <p className="text-[11px] text-deck-muted mt-2">{task.details.checkins ?? 0}/{task.details.goal} sentence check-ins</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {task.count > 0 && <span className="text-xs text-deck-muted tabular-nums">{task.target ? `${task.target} / ` : ''}{task.count} {task.unit}</span>}
+                  {task.kind === 'sentence' && task.status === 'available' && (
+                    <button onClick={() => void logSentence(task)} disabled={logging} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted transition-colors disabled:opacity-50">{logging ? 'Logging...' : 'Log check-in'}</button>
+                  )}
+                  {target && task.status === 'available' && (
+                    <button onClick={() => openTask(task)} className="text-xs bg-deck-text text-deck-bg rounded-lg px-3 py-2 font-semibold hover:opacity-90">Open</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <button onClick={() => onNavigate('roadmap')} className="text-deck-muted hover:text-deck-text transition-colors">View full roadmap</button>
+        {today.next_level && <span className="text-xs text-deck-muted">Next level: {today.next_level} <button onClick={() => onNavigate('roadmap')} className="underline ml-1">Review plan</button></span>}
+      </div>
+    </div>
+  );
+}
+
+function RoadmapView({ onNavigate, onOpenOnboarding, onPlanChanged }: { onNavigate: (view: ViewMode, testId?: number) => void; onOpenOnboarding: () => void; onPlanChanged: () => void }) {
+  const [levels, setLevels] = useState<RoadmapLevel[]>([]);
+  const [plan, setPlan] = useState<RoadmapPlan | null>(null);
+  const [level, setLevel] = useState<RoadmapLevelCode>('N5');
+  const [minutes, setMinutes] = useState(20);
+  const [targetDate, setTargetDate] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([apiRequest<RoadmapLevel[]>('/api/roadmap'), apiRequest<RoadmapToday>('/api/roadmap/today')])
+      .then(([rows, today]) => {
+        if (cancelled) return;
+        setLevels(rows);
+        setPlan(today.plan);
+        setLevel(today.plan.active_level);
+        setMinutes(today.plan.daily_minutes);
+        setTargetDate(today.plan.target_date ?? '');
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the roadmap.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const putPlan = async (body: Record<string, unknown>) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await apiRequest<RoadmapPlan>('/api/roadmap/plan', { method: 'PUT', body: JSON.stringify(body) });
+      setPlan(saved);
+      setLevel(saved.active_level);
+      setLevels((current) => current.map((row) => ({ ...row, active: row.level === saved.active_level })));
+      onPlanChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the plan.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading && levels.length === 0) {
+    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-deck-muted">Loading roadmap...</p></div>;
+  }
+
+  return (
+    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
+      <header className="mb-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">Guided path</p>
+            <h2 className="text-2xl font-semibold mb-1">N5 to N2 roadmap</h2>
+            <p className="text-sm text-deck-muted max-w-2xl">Community JLPT labels are approximate. Practice-only and missing content is marked, never padded with fake tasks.</p>
+          </div>
+          {!plan?.onboarded && <button onClick={onOpenOnboarding} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted">Set plan</button>}
+        </div>
+      </header>
+
+      {plan && (
+        <div className="mb-6 bg-deck-surface border border-deck-border rounded-xl p-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex-1 min-w-32">
+              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Active level</span>
+              <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm">
+                {ROADMAP_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="w-28">
+              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Minutes/day</span>
+              <input type="number" min={5} max={240} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <label className="w-44">
+              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Target date</span>
+              <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm" />
+            </label>
+            <button onClick={() => void putPlan({ active_level: level, daily_minutes: minutes, target_date: targetDate || null })} disabled={saving} className="bg-deck-text text-deck-bg rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{saving ? 'Saving...' : 'Save plan'}</button>
+          </div>
+          {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {levels.map((row) => (
+          <section key={row.level} className={`bg-deck-surface border rounded-xl p-5 ${row.active ? 'border-deck-muted' : 'border-deck-border'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <h3 className="text-lg font-semibold">{row.label}</h3>
+                  {row.active && <span className="text-[10px] uppercase tracking-wider border border-deck-muted/50 text-deck-text rounded px-2 py-0.5">Active</span>}
+                  {roadmapBadge(row.content_status)}
+                  {row.ready_to_advance && <span className="text-[10px] text-emerald-400">Ready to explore the next level</span>}
+                </div>
+                <p className="text-sm text-deck-muted">{row.summary}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-deck-muted tabular-nums">{row.progress_percent}%</span>
+                {!row.active && <button onClick={() => void putPlan({ active_level: row.level })} disabled={saving} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted disabled:opacity-50">Make active</button>}
+              </div>
+            </div>
+
+            <div className="mt-3"><RoadmapProgressBar value={row.progress_percent} /></div>
+
+            {row.gaps.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {row.gaps.map((gap) => <span key={gap} className="text-[10px] text-deck-muted border border-deck-border rounded px-2 py-0.5">Missing: {gap}</span>)}
+              </div>
+            )}
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {row.skills.map((skill) => {
+                const target = roadmapActionView(skill.action);
+                return (
+                  <div key={skill.skill} className="bg-deck-bg/60 border border-deck-border rounded-lg p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{skill.label}</span>
+                        {roadmapBadge(skill.availability)}
+                      </div>
+                      {target && <button onClick={() => onNavigate(target)} className="text-[10px] text-deck-muted hover:text-deck-text">Open</button>}
+                    </div>
+                    <p className="text-xs text-deck-muted mt-1">{skill.detail}</p>
+                    {skill.progress_percent !== null && <div className="mt-2"><RoadmapProgressBar value={skill.progress_percent} /></div>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // --- MAIN APP COMPONENT ---
 export default function App() {
   const [vocabStatuses, setVocabStatuses] = useState<Record<string, WordStatus>>(() =>
@@ -416,8 +847,12 @@ export default function App() {
   const [dictCache, setDictCache] = useState<Record<string, DictEntry>>(() =>
     readStored('kotoba_dict_cache', {})
   );
-  const [viewMode, setViewMode] = useState<ViewMode>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('today');
   const [searchQuery, setSearchQuery] = useState('');
+  const [practiceTestId, setPracticeTestId] = useState<number | null>(null);
+  const [roadmapVersion, setRoadmapVersion] = useState(0);
+  const [onboardingPlan, setOnboardingPlan] = useState<RoadmapPlan | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const isSidebarOpen = true;
@@ -430,6 +865,20 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('kotoba_dict_cache', JSON.stringify(dictCache));
   }, [dictCache]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<RoadmapToday>('/api/roadmap/today')
+      .then((today) => {
+        if (cancelled || today.plan.onboarded) return;
+        setOnboardingPlan(today.plan);
+        setShowOnboarding(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [roadmapVersion]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -457,6 +906,18 @@ export default function App() {
 
   const updateCache = useCallback((word: string, entry: DictEntry) => {
     setDictCache(prev => ({ ...prev, [word]: entry }));
+  }, []);
+
+  const navigateTo = useCallback((view: ViewMode, testId?: number) => {
+    setPracticeTestId(testId ?? null);
+    setViewMode(view);
+  }, []);
+
+  const handleOnboardingSaved = useCallback((saved: RoadmapPlan) => {
+    setOnboardingPlan(saved);
+    setShowOnboarding(false);
+    setRoadmapVersion((value) => value + 1);
+    setViewMode('today');
   }, []);
 
   const handleExport = () => {
@@ -536,13 +997,16 @@ export default function App() {
           </h1>
 
           <nav className="space-y-2">
+            <SidebarBtn icon={<Target size={18} />} label="Today" active={viewMode === 'today'} onClick={() => navigateTo('today')} />
+            <SidebarBtn icon={<BookOpen size={18} />} label="Roadmap" active={viewMode === 'roadmap'} onClick={() => navigateTo('roadmap')} />
+            <div className="h-px bg-deck-border my-4" />
             <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
             <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
             <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
             <SidebarBtn icon={<MessagesSquare size={18} />} label="Sentences" active={viewMode === 'sentences'} onClick={() => setViewMode('sentences')} />
             <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
             <SidebarBtn icon={<Layers size={18} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
-            <SidebarBtn icon={<ClipboardList size={18} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => setViewMode('practice')} />
+            <SidebarBtn icon={<ClipboardList size={18} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => navigateTo('practice')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
             <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
@@ -576,7 +1040,19 @@ export default function App() {
       {/* MAIN CONTENT */}
       <div className="flex-1 flex flex-col h-full relative overflow-y-auto">
 
-        {viewMode === 'stats' ? (
+        {viewMode === 'today' ? (
+          <TodayView
+            key={`today-${roadmapVersion}`}
+            onNavigate={navigateTo}
+            onOpenOnboarding={() => setShowOnboarding(true)}
+          />
+        ) : viewMode === 'roadmap' ? (
+          <RoadmapView
+            onNavigate={navigateTo}
+            onOpenOnboarding={() => setShowOnboarding(true)}
+            onPlanChanged={() => setRoadmapVersion((value) => value + 1)}
+          />
+        ) : viewMode === 'stats' ? (
           <StatsView phrases={PHRASES} statuses={vocabStatuses} />
         ) : viewMode === 'study' ? (
           <StudyMode phrases={filteredPhrases} statuses={vocabStatuses} setSelectedWord={setSelectedWord} />
@@ -591,7 +1067,7 @@ export default function App() {
         ) : viewMode === 'flashcards' ? (
           <FlashcardsView />
         ) : viewMode === 'practice' ? (
-          <PracticeView />
+          <PracticeView initialTestId={practiceTestId} />
         ) : (
           <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
             <header className="mb-8">
@@ -639,6 +1115,14 @@ export default function App() {
           onClose={() => setSelectedWord(null)}
           onStatusChange={(status) => updateWordStatus(selectedWord, status)}
           updateCache={updateCache}
+        />
+      )}
+
+      {showOnboarding && onboardingPlan && (
+        <OnboardingModal
+          plan={onboardingPlan}
+          onSaved={handleOnboardingSaved}
+          onSkip={() => setShowOnboarding(false)}
         />
       )}
     </div>
@@ -2558,7 +3042,7 @@ const PRACTICE_CATEGORIES: { value: PracticeCategory | 'all'; label: string }[] 
   { value: 'listening', label: 'Listening' },
 ];
 
-function PracticeView() {
+function PracticeView({ initialTestId = null }: { initialTestId?: number | null }) {
   const [tests, setTests] = useState<PracticeTestSummary[]>([]);
   const [category, setCategory] = useState<PracticeCategory | 'all'>('all');
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -2576,7 +3060,10 @@ function PracticeView() {
         if (cancelled) return;
         setTests(data);
         if (data.length > 0) {
-          setSelectedId((current) => current ?? data[0].id);
+          const preferred = initialTestId !== null && data.some((item) => item.id === initialTestId)
+            ? initialTestId
+            : data[0].id;
+          setSelectedId((current) => current ?? preferred);
         }
       })
       .catch((err: unknown) => {
@@ -2589,7 +3076,7 @@ function PracticeView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialTestId]);
 
   useEffect(() => {
     if (selectedId === null) return;

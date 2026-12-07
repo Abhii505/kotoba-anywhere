@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -511,3 +511,88 @@ class ProviderKanjiResponse(BaseModel):
 
 class ProviderCacheClearOut(BaseModel):
     cleared: int
+
+class RoadmapPlanOut(BaseModel):
+    active_level: Literal["N5", "N4", "N3", "N2"]
+    daily_minutes: int
+    target_date: date | None = None
+    onboarded: bool
+
+
+class RoadmapPlanUpdate(BaseModel):
+    active_level: Literal["N5", "N4", "N3", "N2"] | None = None
+    daily_minutes: int | None = Field(default=None, ge=5, le=240)
+    target_date: date | None = None
+
+
+class RoadmapSkillOut(BaseModel):
+    skill: str
+    label: str
+    availability: Literal["available", "practice_only", "unclear", "missing"]
+    available_count: int
+    unit: str
+    detail: str
+    progress_percent: int | None = None
+    progress_label: str | None = None
+    action: Literal["practice", "vocabulary", "sentences", "flashcards", "none"] = "none"
+
+
+class RoadmapLevelOut(BaseModel):
+    level: Literal["N5", "N4", "N3", "N2"]
+    label: str
+    active: bool
+    content_status: Literal["available", "partial", "gap"]
+    progress_percent: int
+    ready_to_advance: bool
+    summary: str
+    gaps: list[str] = Field(default_factory=list)
+    skills: list[RoadmapSkillOut] = Field(default_factory=list)
+
+
+class RoadmapTodayTask(BaseModel):
+    key: str
+    kind: Literal["review", "vocabulary", "practice", "sentence"]
+    title: str
+    description: str
+    count: int
+    target: int | None = None
+    unit: str
+    status: Literal["available", "done", "gap"]
+    action: Literal["practice", "vocabulary", "sentences", "flashcards", "none"] = "none"
+    practice_test_id: int | None = None
+    sentence_id: int | None = None
+    sentence_translation: str | None = None
+    details: dict[str, int] = Field(default_factory=dict)
+
+
+class RoadmapTodayOut(BaseModel):
+    date: date
+    plan: RoadmapPlanOut
+    streak: int
+    tasks: list[RoadmapTodayTask] = Field(default_factory=list)
+    next_level: Literal["N5", "N4", "N3", "N2"] | None = None
+
+
+class RoadmapProgressUpdate(BaseModel):
+    level: Literal["N5", "N4", "N3", "N2"]
+    skill: Literal[
+        "vocabulary",
+        "kanji",
+        "grammar",
+        "reading",
+        "listening",
+        "sentences",
+        "review",
+    ]
+    item_key: str = Field(min_length=1, max_length=128)
+    status: Literal["completed", "reset"] = "completed"
+    note: str = Field(default="", max_length=1000)
+
+
+class RoadmapProgressOut(BaseModel):
+    level: str
+    skill: str
+    item_key: str
+    status: str
+    note: str = ""
+    completed_at: datetime | None = None

@@ -11,6 +11,7 @@ from .routers import (
     kanji,
     practice,
     providers,
+    roadmap,
     sentences,
     srs,
     stats,
@@ -35,6 +36,7 @@ app.include_router(collections.router, prefix="/api")
 app.include_router(tags.router, prefix="/api")
 app.include_router(srs.router, prefix="/api")
 app.include_router(practice.router, prefix="/api")
+app.include_router(roadmap.router, prefix="/api")
 app.include_router(sentences.router, prefix="/api")
 app.include_router(stats.router, prefix="/api")
 app.include_router(providers.router, prefix="/api")
