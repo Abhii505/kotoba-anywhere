@@ -8,20 +8,26 @@ export default {
     extend: {
       colors: {
         deck: {
-          bg: '#111111',
-          surface: '#1a1a1a',
-          text: '#EDEDED',
-          muted: '#888888',
-          border: '#2C2C2C',
+          bg: '#0B0B0A',
+          surface: '#141412',
+          raised: '#1B1A17',
+          text: '#F2EBDD',
+          muted: '#928B7E',
+          border: '#2B2822',
+          accent: '#E65A3F',
+          moss: '#89A57A',
+          brass: '#D4A64C',
         },
         status: {
-          new: '#ef4444',    // red-500
-          seen: '#f59e0b',   // amber-500
-          known: '#22c55e',  // green-500
+          new: '#E65A3F',
+          seen: '#D4A64C',
+          known: '#89A57A',
         },
       },
       fontFamily: {
         jp: ['Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'sans-serif'],
+        display: ['Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Times New Roman', 'serif'],
+        label: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
     },
   },

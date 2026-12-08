@@ -3,33 +3,237 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    --deck-bg: #0b0b0a;
+    --deck-surface: #141412;
+    --deck-text: #f2ebdd;
+    --deck-muted: #928b7e;
+    --deck-border: #2b2822;
+    --deck-accent: #e65a3f;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--deck-bg);
+  }
+
   body {
-    background-color: #111111;
-    color: #EDEDED;
+    margin: 0;
+    min-width: 320px;
+    background: var(--deck-bg);
+    color: var(--deck-text);
     font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  ::selection {
+    background: rgba(230, 90, 63, 0.32);
+    color: #fff7ea;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--deck-accent);
+    outline-offset: 2px;
+  }
+
+  select option {
+    background: var(--deck-surface);
+    color: var(--deck-text);
+  }
+
+  input[type='range'] {
+    accent-color: var(--deck-accent);
   }
 }
 
-/* Custom scrollbar for a clean look */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #111111;
+  background: var(--deck-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2C2C2C;
-  border-radius: 4px;
+  background: #37332b;
+  border: 3px solid var(--deck-bg);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #444444;
+  background: #5a5145;
 }
 
-/* Font for Japanese text */
-.font-jp {
-  font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
+@layer components {
+  .font-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
+  }
+
+  .app-atmosphere {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 84% 4%, rgba(230, 90, 63, 0.1), transparent 27rem),
+      radial-gradient(circle at 8% 92%, rgba(137, 165, 122, 0.07), transparent 32rem),
+      linear-gradient(rgba(242, 235, 221, 0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(242, 235, 221, 0.022) 1px, transparent 1px);
+    background-size: auto, auto, 72px 72px, 72px 72px;
+  }
+
+  .app-atmosphere::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.22;
+    background-image: radial-gradient(rgba(242, 235, 221, 0.22) 0.5px, transparent 0.5px);
+    background-size: 5px 5px;
+    mask-image: linear-gradient(to bottom, black, transparent 72%);
+  }
+
+  .view-frame {
+    position: relative;
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: 1.5rem;
+  }
+
+  .view-frame[data-mark]::before {
+    content: attr(data-mark);
+    position: absolute;
+    top: -2rem;
+    right: 0.25rem;
+    z-index: 0;
+    color: rgba(242, 235, 221, 0.032);
+    font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Times New Roman', serif;
+    font-size: clamp(5.5rem, 13vw, 10rem);
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .view-frame[data-mark] > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .app-canvas h2 {
+    font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Times New Roman', serif !important;
+    font-weight: 400 !important;
+    letter-spacing: -0.015em;
+  }
+
+  .app-canvas .rounded-lg,
+  .app-canvas .rounded-xl,
+  .app-canvas .rounded-2xl {
+    border-radius: 0 !important;
+  }
+
+  @media (min-width: 768px) {
+    .view-frame {
+      padding: 2.5rem;
+    }
+  }
+
+  .kicker {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: var(--deck-muted);
+  }
+
+  .stamp {
+    display: inline-flex;
+    min-width: 2.4rem;
+    height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(230, 90, 63, 0.55);
+    background: rgba(230, 90, 63, 0.1);
+    color: #f1a18c;
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .paper-panel {
+    border: 1px solid var(--deck-border);
+    background:
+      linear-gradient(135deg, rgba(242, 235, 221, 0.035), transparent 36%),
+      linear-gradient(180deg, rgba(27, 26, 23, 0.94), rgba(20, 20, 18, 0.96));
+    box-shadow:
+      0 1px 0 rgba(242, 235, 221, 0.04) inset,
+      0 30px 80px rgba(0, 0, 0, 0.28);
+  }
+
+  .stat-cell {
+    position: relative;
+    min-height: 7rem;
+    overflow: hidden;
+    background: rgba(11, 11, 10, 0.82);
+    padding: 1rem;
+  }
+
+  .stat-cell::before {
+    content: '';
+    position: absolute;
+    inset: auto 1rem 0.9rem auto;
+    width: 1.5rem;
+    height: 1px;
+    background: var(--deck-accent);
+    opacity: 0.55;
+  }
+
+  .nav-rule {
+    height: 1px;
+    background: linear-gradient(90deg, var(--deck-border), transparent);
+  }
+
+  .field {
+    width: 100%;
+    border: 1px solid var(--deck-border);
+    border-radius: 0;
+    background: rgba(11, 11, 10, 0.78);
+    padding: 0.62rem 0.75rem;
+    color: var(--deck-text);
+    font-size: 0.875rem;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+
+  .field:hover {
+    border-color: #433d33;
+  }
+
+  .field:focus {
+    border-color: rgba(230, 90, 63, 0.7);
+    background: rgba(11, 11, 10, 0.94);
+    outline: none;
+  }
 }

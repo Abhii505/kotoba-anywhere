@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw, ClipboardList, ExternalLink, MessagesSquare } from 'lucide-react';
+import { BookOpen, Search, BarChart2, Library, Download, Upload, Trash2, X, ChevronLeft, ChevronRight, Eye, PenTool, FolderOpen, Star, Plus, Tag as TagIcon, RefreshCw, Save, Layers, Target, Check, RotateCcw, ClipboardList, ExternalLink, MessagesSquare, Menu, ArrowUpRight } from 'lucide-react';
 import { PHRASES, type Phrase } from './data';
 
 // --- TYPES & CONTEXT ---
@@ -468,6 +468,23 @@ async function apiRequest<T>(url: string, init: RequestInit = {}): Promise<T> {
 
 const ROADMAP_LEVELS: RoadmapLevelCode[] = ['N5', 'N4', 'N3', 'N2'];
 
+const VIEW_META: Record<ViewMode, { label: string; jp: string }> = {
+  today: { label: 'Today', jp: '今日' },
+  roadmap: { label: 'Roadmap', jp: '道' },
+  all: { label: 'All Phrases', jp: '句' },
+  new: { label: 'New Words', jp: '新' },
+  seen: { label: 'Seen Words', jp: '既' },
+  known: { label: 'Known Words', jp: '習' },
+  stats: { label: 'JLPT Dashboard', jp: '析' },
+  study: { label: 'Study Mode', jp: '学' },
+  dictionary: { label: 'Dictionary', jp: '辞' },
+  kanji: { label: 'Kanji', jp: '漢' },
+  vault: { label: 'Vocabulary Vault', jp: '蔵' },
+  flashcards: { label: 'Flashcards', jp: '札' },
+  practice: { label: 'N5 Tests', jp: '試' },
+  sentences: { label: 'Sentences', jp: '文' },
+};
+
 const roadmapActionView = (action: RoadmapAction): ViewMode | null => {
   if (action === 'practice') return 'practice';
   if (action === 'vocabulary') return 'dictionary';
@@ -500,8 +517,8 @@ function roadmapBadge(status: 'available' | 'partial' | 'gap' | 'practice_only' 
 
 function RoadmapProgressBar({ value }: { value: number | null }) {
   return (
-    <div className="h-1.5 rounded-full bg-deck-border overflow-hidden">
-      <div className="h-full rounded-full bg-deck-text/70 transition-all" style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }} />
+    <div className="h-1.5 overflow-hidden bg-deck-border">
+      <div className="h-full bg-deck-accent transition-all" style={{ width: `${Math.max(0, Math.min(100, value ?? 0))}%` }} />
     </div>
   );
 }
@@ -530,43 +547,61 @@ function OnboardingModal({ plan, onSaved, onSkip }: { plan: RoadmapPlan; onSaved
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-deck-surface border border-deck-border rounded-2xl p-6 md:p-8 shadow-2xl">
-        <div className="flex items-start justify-between gap-4 mb-2">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">Kotoba Everywhere</p>
-            <h2 className="text-2xl font-semibold">Build your study path</h2>
-          </div>
-          <Target className="text-deck-muted" size={22} />
-        </div>
-        <p className="text-sm text-deck-muted mb-6">Start with one honest level. N4-N2 stay visible, but unavailable content is shown as a gap instead of invented lessons.</p>
-
-        <div className="space-y-4">
-          <label className="block">
-            <span className="text-xs uppercase tracking-wider text-deck-muted">Starting level</span>
-            <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="mt-1.5 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-deck-muted">
-              {ROADMAP_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-xs uppercase tracking-wider text-deck-muted">Daily study time</span>
-            <div className="mt-1.5 flex items-center gap-3">
-              <input type="range" min={5} max={120} step={5} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="flex-1 accent-white" />
-              <span className="w-20 text-right text-sm tabular-nums">{minutes} min</span>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-deck-bg/85 p-4 backdrop-blur-md">
+      <div className="paper-panel relative w-full max-w-2xl overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-1 bg-deck-accent" />
+        <div className="grid md:grid-cols-[0.72fr_1.28fr]">
+          <aside className="relative hidden overflow-hidden border-r border-deck-border bg-deck-bg/55 p-8 md:flex md:flex-col md:justify-between">
+            <div>
+              <p className="kicker">Kotoba Everywhere</p>
+              <p className="mt-8 font-jp text-6xl leading-none text-deck-text/10">道</p>
             </div>
-          </label>
-          <label className="block">
-            <span className="text-xs uppercase tracking-wider text-deck-muted">Target date (optional)</span>
-            <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="mt-1.5 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-deck-muted" />
-          </label>
-        </div>
+            <div>
+              <span className="stamp">01</span>
+              <p className="mt-5 font-display text-3xl leading-tight text-deck-text">One honest path.</p>
+              <p className="mt-3 text-xs leading-6 text-deck-muted">Choose a level, set a rhythm, and let the gaps stay visible.</p>
+            </div>
+          </aside>
 
-        {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
-        <div className="mt-7 flex items-center justify-between gap-3">
-          <button onClick={onSkip} className="text-sm text-deck-muted hover:text-deck-text transition-colors">Not now</button>
-          <button onClick={() => void start()} disabled={saving} className="bg-deck-text text-deck-bg rounded-lg px-4 py-2 text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity">
-            {saving ? 'Saving...' : 'Start roadmap'}
-          </button>
+          <div className="p-6 md:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="kicker">Set the direction</p>
+                <h2 className="mt-3 font-display text-3xl">Build your study path</h2>
+              </div>
+              <Target className="mt-1 text-deck-accent" size={22} />
+            </div>
+            <p className="mt-3 text-sm leading-6 text-deck-muted">N4-N2 stay visible, but unavailable content is marked as a gap instead of invented lessons.</p>
+
+            <div className="mt-7 space-y-5">
+              <label className="block">
+                <span className="kicker">Starting level</span>
+                <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="field mt-2">
+                  {ROADMAP_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="kicker">Daily study time</span>
+                <div className="mt-3 flex items-center gap-4">
+                  <input type="range" min={5} max={120} step={5} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="flex-1" />
+                  <span className="w-20 border border-deck-border px-2 py-1.5 text-right text-sm tabular-nums">{minutes} min</span>
+                </div>
+              </label>
+              <label className="block">
+                <span className="kicker">Target date / optional</span>
+                <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="field mt-2" />
+              </label>
+            </div>
+
+            {error && <p className="mt-4 border-l-2 border-status-new pl-3 text-sm text-status-new">{error}</p>}
+            <div className="mt-8 flex items-center justify-between gap-3 border-t border-deck-border pt-5">
+              <button onClick={onSkip} className="text-sm text-deck-muted transition-colors hover:text-deck-text">Not now</button>
+              <button onClick={() => void start()} disabled={saving} className="inline-flex items-center gap-2 bg-deck-accent px-5 py-2.5 text-sm font-semibold text-deck-bg transition-opacity hover:opacity-90 disabled:opacity-50">
+                {saving ? 'Saving...' : 'Start roadmap'}
+                <ArrowUpRight size={15} />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -622,10 +657,18 @@ function TodayView({ onNavigate, onOpenOnboarding }: { onNavigate: (view: ViewMo
   };
 
   if (loading && !today) {
-    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-deck-muted">Loading today...</p></div>;
+    return (
+      <div className="view-frame">
+        <p className="kicker">Loading daily directive...</p>
+      </div>
+    );
   }
   if (!today) {
-    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-red-400">{error ?? 'Could not load today.'}</p></div>;
+    return (
+      <div className="view-frame">
+        <p className="border-l-2 border-status-new pl-3 text-sm text-status-new">{error ?? 'Could not load today.'}</p>
+      </div>
+    );
   }
 
   const openTask = (task: RoadmapTodayTask) => {
@@ -633,67 +676,150 @@ function TodayView({ onNavigate, onOpenOnboarding }: { onNavigate: (view: ViewMo
     if (target) onNavigate(target, task.practice_test_id ?? undefined);
   };
 
+  const doneCount = today.tasks.filter((task) => task.status === 'done').length;
+  const readyCount = today.tasks.filter((task) => task.status === 'available').length;
+
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">{today.date}</p>
-          <h2 className="text-2xl font-semibold mb-1">Today in {today.plan.active_level}</h2>
-          <p className="text-sm text-deck-muted">One clear path. Real tasks only, with content gaps labelled honestly.</p>
+    <div className="view-frame">
+      <section className="paper-panel relative overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-4 top-1/2 -translate-y-1/2 select-none font-jp text-[12rem] leading-none text-deck-text/[0.035] md:-right-2">
+          今日
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-deck-muted border border-deck-border rounded-lg px-3 py-2">{today.plan.daily_minutes} min/day</span>
-          <span className="text-xs text-deck-muted border border-deck-border rounded-lg px-3 py-2">{today.streak}-day streak</span>
+        <div className="relative grid gap-8 p-5 md:grid-cols-[1.35fr_1fr] md:p-9">
+          <div className="flex flex-col justify-between gap-8">
+            <div>
+              <div className="kicker flex items-center gap-3">
+                <span className="h-px w-10 bg-deck-accent" />
+                Daily directive / {today.date}
+              </div>
+              <h2 className="mt-5 font-display text-5xl leading-[0.88] tracking-tight md:text-7xl">
+                Today<span className="text-deck-accent">.</span>
+              </h2>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <span className="stamp">{today.plan.active_level}</span>
+                <p className="max-w-md text-sm leading-6 text-deck-muted">
+                  One clear path. Real tasks only, with content gaps labelled honestly.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => onNavigate('roadmap')} className="group inline-flex items-center gap-2 border border-deck-border px-3 py-2 text-xs font-semibold text-deck-text transition-colors hover:border-deck-muted">
+                View roadmap
+                <ArrowUpRight size={14} className="text-deck-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </button>
+              {!today.plan.onboarded && (
+                <button onClick={onOpenOnboarding} className="bg-deck-text px-3 py-2 text-xs font-semibold text-deck-bg transition-opacity hover:opacity-90">
+                  Set plan
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-px border border-deck-border bg-deck-border">
+            <div className="stat-cell">
+              <p className="kicker">Level</p>
+              <p className="mt-6 font-display text-4xl">{today.plan.active_level}</p>
+              <p className="mt-2 text-[11px] text-deck-muted">active track</p>
+            </div>
+            <div className="stat-cell">
+              <p className="kicker">Daily</p>
+              <p className="mt-6 font-display text-4xl">{today.plan.daily_minutes}<span className="ml-1 text-base text-deck-muted">m</span></p>
+              <p className="mt-2 text-[11px] text-deck-muted">study rhythm</p>
+            </div>
+            <div className="stat-cell">
+              <p className="kicker">Streak</p>
+              <p className="mt-6 font-display text-4xl">{today.streak}<span className="ml-1 text-base text-deck-muted">d</span></p>
+              <p className="mt-2 text-[11px] text-deck-muted">unbroken run</p>
+            </div>
+            <div className="stat-cell">
+              <p className="kicker">Queue</p>
+              <p className="mt-6 font-display text-4xl">{doneCount}<span className="text-base text-deck-muted">/{today.tasks.length}</span></p>
+              <p className="mt-2 text-[11px] text-deck-muted">{readyCount} ready now</p>
+            </div>
+          </div>
         </div>
-      </header>
+      </section>
 
       {!today.plan.onboarded && (
-        <div className="mb-6 bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-l-2 border-deck-brass bg-deck-brass/5 px-4 py-3">
           <div>
-            <p className="text-sm font-medium text-amber-300">Your study plan is not set yet.</p>
-            <p className="text-xs text-amber-200/70 mt-1">Choose a level and daily time to make Today's targets purposeful.</p>
+            <p className="text-sm font-medium text-deck-brass">Your study plan is not set yet.</p>
+            <p className="mt-1 text-xs text-deck-muted">Choose a level and daily time to make Today's targets purposeful.</p>
           </div>
-          <button onClick={onOpenOnboarding} className="text-xs font-semibold border border-amber-500/40 rounded-lg px-3 py-2 text-amber-200 hover:bg-amber-500/10">Set plan</button>
+          <button onClick={onOpenOnboarding} className="border border-deck-brass/40 px-3 py-2 text-xs font-semibold text-deck-brass transition-colors hover:bg-deck-brass/10">Set plan</button>
         </div>
       )}
 
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-4 border-l-2 border-status-new pl-3 text-sm text-status-new">{error}</p>}
 
-      <div className="grid gap-3">
-        {today.tasks.map((task) => {
+      <div className="mt-9 flex flex-wrap items-end justify-between gap-4 border-b border-deck-border pb-4">
+        <div>
+          <p className="kicker">Work queue</p>
+          <h3 className="mt-2 font-display text-3xl">Today's moves</h3>
+        </div>
+        <p className="kicker">{readyCount} ready / {today.tasks.length} total</p>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {today.tasks.map((task, index) => {
           const target = roadmapActionView(task.action);
+          const accent = task.status === 'done' ? 'bg-deck-moss' : task.status === 'available' ? 'bg-deck-accent' : 'bg-deck-border';
           return (
-            <div key={task.key} className={`bg-deck-surface border border-deck-border rounded-xl p-5 ${task.status === 'gap' ? 'opacity-75' : ''}`}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
+            <article
+              key={task.key}
+              className={`group relative overflow-hidden border bg-deck-surface/80 transition-colors ${
+                task.status === 'gap' ? 'border-dashed border-deck-border/70' : 'border-deck-border hover:border-deck-muted/60'
+              }`}
+            >
+              <div className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
+              <div className="grid gap-4 p-4 pl-5 md:grid-cols-[44px_minmax(0,1fr)_auto] md:items-center md:p-5 md:pl-6">
+                <span className="font-display text-2xl text-deck-muted/45">{String(index + 1).padStart(2, '0')}</span>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-medium">{task.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-medium text-deck-text">{task.title}</h4>
                     {roadmapBadge(task.status)}
                   </div>
-                  <p className={`text-sm ${task.kind === 'sentence' ? 'font-jp' : ''} text-deck-muted`}>{task.description}</p>
-                  {task.sentence_translation && <p className="text-xs text-deck-muted/70 mt-1">{task.sentence_translation}</p>}
+                  <p className={`mt-1 text-sm leading-6 ${task.kind === 'sentence' ? 'font-jp' : ''} text-deck-muted`}>{task.description}</p>
+                  {task.sentence_translation && <p className="mt-1 text-xs text-deck-muted/65">{task.sentence_translation}</p>}
                   {task.kind === 'sentence' && task.details.goal && (
-                    <p className="text-[11px] text-deck-muted mt-2">{task.details.checkins ?? 0}/{task.details.goal} sentence check-ins</p>
+                    <p className="mt-2 text-[11px] tabular-nums text-deck-muted">{task.details.checkins ?? 0}/{task.details.goal} sentence check-ins</p>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
-                  {task.count > 0 && <span className="text-xs text-deck-muted tabular-nums">{task.target ? `${task.target} / ` : ''}{task.count} {task.unit}</span>}
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  {task.count > 0 && (
+                    <span className="mr-1 text-xs tabular-nums text-deck-muted">
+                      {task.target ? `${task.target} / ` : ''}{task.count} {task.unit}
+                    </span>
+                  )}
                   {task.kind === 'sentence' && task.status === 'available' && (
-                    <button onClick={() => void logSentence(task)} disabled={logging} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted transition-colors disabled:opacity-50">{logging ? 'Logging...' : 'Log check-in'}</button>
+                    <button onClick={() => void logSentence(task)} disabled={logging} className="border border-deck-border px-3 py-2 text-xs transition-colors hover:border-deck-muted disabled:opacity-50">
+                      {logging ? 'Logging...' : 'Log check-in'}
+                    </button>
                   )}
                   {target && task.status === 'available' && (
-                    <button onClick={() => openTask(task)} className="text-xs bg-deck-text text-deck-bg rounded-lg px-3 py-2 font-semibold hover:opacity-90">Open</button>
+                    <button onClick={() => openTask(task)} className="inline-flex items-center gap-1.5 bg-deck-accent px-3 py-2 text-xs font-semibold text-deck-bg transition-opacity hover:opacity-90">
+                      Open
+                      <ArrowUpRight size={13} />
+                    </button>
                   )}
                 </div>
               </div>
-            </div>
+            </article>
           );
         })}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm">
-        <button onClick={() => onNavigate('roadmap')} className="text-deck-muted hover:text-deck-text transition-colors">View full roadmap</button>
-        {today.next_level && <span className="text-xs text-deck-muted">Next level: {today.next_level} <button onClick={() => onNavigate('roadmap')} className="underline ml-1">Review plan</button></span>}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-deck-border pt-4 text-sm">
+        <button onClick={() => onNavigate('roadmap')} className="inline-flex items-center gap-1.5 text-deck-muted transition-colors hover:text-deck-text">
+          Full roadmap
+          <ArrowUpRight size={14} />
+        </button>
+        {today.next_level && (
+          <span className="text-xs text-deck-muted">
+            Next level: <span className="text-deck-text">{today.next_level}</span>
+            <button onClick={() => onNavigate('roadmap')} className="ml-2 underline underline-offset-4 hover:text-deck-text">Review plan</button>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -748,89 +874,150 @@ function RoadmapView({ onNavigate, onOpenOnboarding, onPlanChanged }: { onNaviga
   };
 
   if (loading && levels.length === 0) {
-    return <div className="p-6 md:p-10 max-w-5xl mx-auto w-full"><p className="text-sm text-deck-muted">Loading roadmap...</p></div>;
+    return (
+      <div className="view-frame">
+        <p className="kicker">Loading roadmap...</p>
+      </div>
+    );
   }
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
-      <header className="mb-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-deck-muted mb-2">Guided path</p>
-            <h2 className="text-2xl font-semibold mb-1">N5 to N2 roadmap</h2>
-            <p className="text-sm text-deck-muted max-w-2xl">Community JLPT labels are approximate. Practice-only and missing content is marked, never padded with fake tasks.</p>
+    <div className="view-frame">
+      <header className="relative overflow-hidden border-b border-deck-border pb-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 select-none font-jp text-[11rem] leading-none text-deck-text/[0.03]">
+          道
+        </div>
+        <div className="relative flex flex-wrap items-end justify-between gap-8">
+          <div className="max-w-3xl">
+            <p className="kicker flex items-center gap-3">
+              <span className="h-px w-10 bg-deck-accent" />
+              Guided path / JLPT
+            </p>
+            <h2 className="mt-5 font-display text-5xl leading-[0.9] md:text-7xl">
+              Roadmap<span className="text-deck-accent">.</span>
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-deck-muted">
+              Community JLPT labels are approximate. Practice-only and missing content is marked, never padded with fake tasks.
+            </p>
+            {!plan?.onboarded && (
+              <button onClick={onOpenOnboarding} className="mt-4 border border-deck-brass/40 px-3 py-2 text-xs font-semibold text-deck-brass transition-colors hover:bg-deck-brass/10">
+                Set plan
+              </button>
+            )}
           </div>
-          {!plan?.onboarded && <button onClick={onOpenOnboarding} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted">Set plan</button>}
+          <div className="grid w-full max-w-md grid-cols-4 border-l border-t border-deck-border md:w-auto">
+            {ROADMAP_LEVELS.map((item) => (
+              <div key={item} className={`border-b border-r border-deck-border px-4 py-3 text-center ${plan?.active_level === item ? 'bg-deck-accent/10' : 'bg-deck-bg/25'}`}>
+                <p className={`font-display text-2xl ${plan?.active_level === item ? 'text-deck-accent' : 'text-deck-text/70'}`}>{item}</p>
+                <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-deck-muted">{plan?.active_level === item ? 'active' : 'track'}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </header>
 
       {plan && (
-        <div className="mb-6 bg-deck-surface border border-deck-border rounded-xl p-5">
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex-1 min-w-32">
-              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Active level</span>
-              <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm">
+        <section className="mt-6 border border-deck-border bg-deck-surface/85">
+          <div className="flex items-center justify-between border-b border-deck-border px-4 py-3">
+            <p className="kicker">Operating plan</p>
+            <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-deck-muted">
+              <span className={`h-1.5 w-1.5 rounded-full ${plan.onboarded ? 'bg-deck-moss' : 'bg-deck-brass'}`} />
+              {plan.onboarded ? 'Live' : 'Not set'}
+            </span>
+          </div>
+          <div className="grid gap-4 p-4 md:grid-cols-[minmax(120px,1fr)_130px_190px_auto] md:items-end">
+            <label className="block">
+              <span className="kicker">Active level</span>
+              <select value={level} onChange={(event) => setLevel(event.target.value as RoadmapLevelCode)} className="field mt-2">
                 {ROADMAP_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>
-            <label className="w-28">
-              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Minutes/day</span>
-              <input type="number" min={5} max={240} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm" />
+            <label className="block">
+              <span className="kicker">Minutes/day</span>
+              <input type="number" min={5} max={240} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="field mt-2 tabular-nums" />
             </label>
-            <label className="w-44">
-              <span className="text-[10px] uppercase tracking-wider text-deck-muted">Target date</span>
-              <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="mt-1 w-full bg-deck-bg border border-deck-border rounded-lg px-3 py-2 text-sm" />
+            <label className="block">
+              <span className="kicker">Target date</span>
+              <input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} className="field mt-2" />
             </label>
-            <button onClick={() => void putPlan({ active_level: level, daily_minutes: minutes, target_date: targetDate || null })} disabled={saving} className="bg-deck-text text-deck-bg rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{saving ? 'Saving...' : 'Save plan'}</button>
+            <button onClick={() => void putPlan({ active_level: level, daily_minutes: minutes, target_date: targetDate || null })} disabled={saving} className="h-[42px] bg-deck-accent px-5 text-sm font-semibold text-deck-bg transition-opacity hover:opacity-90 disabled:opacity-50">
+              {saving ? 'Saving...' : 'Save plan'}
+            </button>
           </div>
-          {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-        </div>
+          {error && <p className="border-t border-deck-border px-4 py-3 text-sm text-status-new">{error}</p>}
+        </section>
       )}
 
-      <div className="space-y-4">
+      <div className="mt-10 flex flex-wrap items-end justify-between gap-4 border-b border-deck-border pb-4">
+        <div>
+          <p className="kicker">Level map</p>
+          <h3 className="mt-2 font-display text-3xl">Content, honestly marked</h3>
+        </div>
+        <span className="kicker">{levels.length} levels</span>
+      </div>
+
+      <div className="mt-4 space-y-4">
         {levels.map((row) => (
-          <section key={row.level} className={`bg-deck-surface border rounded-xl p-5 ${row.active ? 'border-deck-muted' : 'border-deck-border'}`}>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <h3 className="text-lg font-semibold">{row.label}</h3>
-                  {row.active && <span className="text-[10px] uppercase tracking-wider border border-deck-muted/50 text-deck-text rounded px-2 py-0.5">Active</span>}
-                  {roadmapBadge(row.content_status)}
-                  {row.ready_to_advance && <span className="text-[10px] text-emerald-400">Ready to explore the next level</span>}
-                </div>
-                <p className="text-sm text-deck-muted">{row.summary}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-deck-muted tabular-nums">{row.progress_percent}%</span>
-                {!row.active && <button onClick={() => void putPlan({ active_level: row.level })} disabled={saving} className="text-xs border border-deck-border rounded-lg px-3 py-2 hover:border-deck-muted disabled:opacity-50">Make active</button>}
-              </div>
+          <section key={row.level} className={`relative overflow-hidden border ${row.active ? 'border-deck-accent/55 bg-deck-surface' : 'border-deck-border bg-deck-surface/70'}`}>
+            {row.active && <div className="absolute inset-x-0 top-0 h-px bg-deck-accent" />}
+            <div aria-hidden="true" className="pointer-events-none absolute -right-1 top-2 select-none font-display text-[7rem] leading-none text-deck-text/[0.025]">
+              {row.level}
             </div>
-
-            <div className="mt-3"><RoadmapProgressBar value={row.progress_percent} /></div>
-
-            {row.gaps.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {row.gaps.map((gap) => <span key={gap} className="text-[10px] text-deck-muted border border-deck-border rounded px-2 py-0.5">Missing: {gap}</span>)}
-              </div>
-            )}
-
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {row.skills.map((skill) => {
-                const target = roadmapActionView(skill.action);
-                return (
-                  <div key={skill.skill} className="bg-deck-bg/60 border border-deck-border rounded-lg p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{skill.label}</span>
-                        {roadmapBadge(skill.availability)}
-                      </div>
-                      {target && <button onClick={() => onNavigate(target)} className="text-[10px] text-deck-muted hover:text-deck-text">Open</button>}
-                    </div>
-                    <p className="text-xs text-deck-muted mt-1">{skill.detail}</p>
-                    {skill.progress_percent !== null && <div className="mt-2"><RoadmapProgressBar value={skill.progress_percent} /></div>}
+            <div className="relative p-4 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-3xl">{row.label}</h3>
+                    {row.active && <span className="border border-deck-accent/40 bg-deck-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-deck-accent">Active</span>}
+                    {roadmapBadge(row.content_status)}
+                    {row.ready_to_advance && <span className="text-[10px] text-deck-moss">Ready to explore next</span>}
                   </div>
-                );
-              })}
+                  <p className="mt-2 max-w-3xl text-sm leading-6 text-deck-muted">{row.summary}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-display text-2xl tabular-nums">{row.progress_percent}<span className="text-sm text-deck-muted">%</span></span>
+                  {!row.active && (
+                    <button onClick={() => void putPlan({ active_level: row.level })} disabled={saving} className="border border-deck-border px-3 py-2 text-xs font-semibold transition-colors hover:border-deck-accent hover:text-deck-accent disabled:opacity-50">
+                      Make active
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-[auto_1fr] items-center gap-3">
+                <span className="kicker">Progress</span>
+                <RoadmapProgressBar value={row.progress_percent} />
+              </div>
+
+              {row.gaps.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {row.gaps.map((gap) => <span key={gap} className="border border-deck-border px-2 py-1 text-[10px] text-deck-muted">Missing: {gap}</span>)}
+                </div>
+              )}
+
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                {row.skills.map((skill) => {
+                  const target = roadmapActionView(skill.action);
+                  return (
+                    <div key={skill.skill} className="border border-deck-border/80 bg-deck-bg/50 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium">{skill.label}</span>
+                          {roadmapBadge(skill.availability)}
+                        </div>
+                        {target && (
+                          <button onClick={() => onNavigate(target)} className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-deck-muted transition-colors hover:text-deck-accent">
+                            Open
+                            <ArrowUpRight size={11} />
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs leading-5 text-deck-muted">{skill.detail}</p>
+                      {skill.progress_percent !== null && <div className="mt-3"><RoadmapProgressBar value={skill.progress_percent} /></div>}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </section>
         ))}
@@ -855,7 +1042,12 @@ export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
-  const isSidebarOpen = true;
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const currentMeta = VIEW_META[viewMode];
+  const todayLabel = useMemo(
+    () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' }).toUpperCase(),
+    []
+  );
 
   // Save to LocalStorage
   useEffect(() => {
@@ -911,6 +1103,7 @@ export default function App() {
   const navigateTo = useCallback((view: ViewMode, testId?: number) => {
     setPracticeTestId(testId ?? null);
     setViewMode(view);
+    setIsSidebarOpen(false);
   }, []);
 
   const handleOnboardingSaved = useCallback((saved: RoadmapPlan) => {
@@ -986,61 +1179,133 @@ export default function App() {
 
   // --- RENDERERS ---
   return (
-    <div className="flex h-screen bg-deck-bg text-deck-text overflow-hidden font-sans">
+    <div className="relative flex h-screen overflow-hidden bg-deck-bg font-sans text-deck-text">
+      <div className="app-atmosphere" aria-hidden="true" />
 
-      {/* SIDEBAR */}
-      <div className={`${isSidebarOpen ? 'w-64' : 'w-0'} transition-all duration-300 flex-shrink-0 bg-deck-surface border-r border-deck-border overflow-hidden md:w-64 z-20`}>
-        <div className="p-6">
-          <h1 className="text-xl font-bold tracking-tight mb-8 font-jp flex items-center gap-2">
-            <span className="w-6 h-6 rounded bg-deck-text text-deck-bg flex items-center justify-center text-sm">言</span>
-            Kotoba Deck
-          </h1>
+      {isSidebarOpen && (
+        <button
+          aria-label="Close navigation"
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 z-40 cursor-default bg-black/65 backdrop-blur-sm md:hidden"
+        />
+      )}
 
-          <nav className="space-y-2">
-            <SidebarBtn icon={<Target size={18} />} label="Today" active={viewMode === 'today'} onClick={() => navigateTo('today')} />
-            <SidebarBtn icon={<BookOpen size={18} />} label="Roadmap" active={viewMode === 'roadmap'} onClick={() => navigateTo('roadmap')} />
-            <div className="h-px bg-deck-border my-4" />
-            <SidebarBtn icon={<Library size={18} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
-            <SidebarBtn icon={<Search size={18} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
-            <SidebarBtn icon={<PenTool size={18} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
-            <SidebarBtn icon={<MessagesSquare size={18} />} label="Sentences" active={viewMode === 'sentences'} onClick={() => setViewMode('sentences')} />
-            <SidebarBtn icon={<FolderOpen size={18} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
-            <SidebarBtn icon={<Layers size={18} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
-            <SidebarBtn icon={<ClipboardList size={18} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => navigateTo('practice')} />
-            <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-new"></span>} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
-            <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-seen"></span>} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
-            <SidebarBtn icon={<span className="w-2 h-2 rounded-full bg-status-known"></span>} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
-            <div className="h-px bg-deck-border my-4" />
-            <SidebarBtn icon={<BookOpen size={18} />} label="Study Mode" active={viewMode === 'study'} onClick={() => setViewMode('study')} />
-            <SidebarBtn icon={<BarChart2 size={18} />} label="JLPT Dashboard" active={viewMode === 'stats'} onClick={() => setViewMode('stats')} />
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-[276px] shrink-0 border-r border-deck-border bg-deck-surface/95 backdrop-blur-xl transition-transform duration-300 md:sticky md:top-0 md:z-20 md:h-screen md:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex h-full flex-col">
+          <div className="border-b border-deck-border px-5 pb-5 pt-6">
+            <div className="flex items-start justify-between gap-3">
+              <button onClick={() => navigateTo('today')} className="group flex items-center gap-3 text-left">
+                <span className="flex h-10 w-10 items-center justify-center border border-deck-accent/50 bg-deck-accent/10 font-jp text-lg text-deck-accent transition-colors group-hover:bg-deck-accent group-hover:text-deck-bg">言</span>
+                <span>
+                  <span className="block font-display text-2xl leading-none">Kotoba</span>
+                  <span className="mt-1 block text-[9px] uppercase tracking-[0.25em] text-deck-muted">Everywhere</span>
+                </span>
+              </button>
+              <button onClick={() => setIsSidebarOpen(false)} className="p-1 text-deck-muted md:hidden" aria-label="Close navigation">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="mt-5 font-jp text-[10px] tracking-[0.42em] text-deck-muted/60">言葉はどこにでも</p>
+          </div>
+
+          <nav className="flex-1 overflow-y-auto px-3 py-5">
+            <p className="kicker px-3 pb-2 text-deck-muted/60">Daily</p>
+            <div className="space-y-1">
+              <SidebarBtn index="01" icon={<Target size={17} />} label="Today" active={viewMode === 'today'} onClick={() => navigateTo('today')} />
+              <SidebarBtn index="02" icon={<BookOpen size={17} />} label="Roadmap" active={viewMode === 'roadmap'} onClick={() => navigateTo('roadmap')} />
+            </div>
+
+            <div className="nav-rule my-4" />
+            <p className="kicker px-3 pb-2 text-deck-muted/60">Library</p>
+            <div className="space-y-1">
+              <SidebarBtn index="03" icon={<Library size={17} />} label="All Phrases" active={viewMode === 'all'} onClick={() => setViewMode('all')} />
+              <SidebarBtn index="04" icon={<Search size={17} />} label="Dictionary" active={viewMode === 'dictionary'} onClick={() => setViewMode('dictionary')} />
+              <SidebarBtn index="05" icon={<PenTool size={17} />} label="Kanji" active={viewMode === 'kanji'} onClick={() => setViewMode('kanji')} />
+              <SidebarBtn index="06" icon={<MessagesSquare size={17} />} label="Sentences" active={viewMode === 'sentences'} onClick={() => setViewMode('sentences')} />
+              <SidebarBtn index="07" icon={<FolderOpen size={17} />} label="Vocabulary Vault" active={viewMode === 'vault'} onClick={() => setViewMode('vault')} />
+            </div>
+
+            <div className="nav-rule my-4" />
+            <p className="kicker px-3 pb-2 text-deck-muted/60">Practice</p>
+            <div className="space-y-1">
+              <SidebarBtn index="08" icon={<Layers size={17} />} label="Flashcards" active={viewMode === 'flashcards'} onClick={() => setViewMode('flashcards')} />
+              <SidebarBtn index="09" icon={<ClipboardList size={17} />} label="N5 Tests" active={viewMode === 'practice'} onClick={() => navigateTo('practice')} />
+              <SidebarBtn index="10" icon={<BookOpen size={17} />} label="Study Mode" active={viewMode === 'study'} onClick={() => setViewMode('study')} />
+            </div>
+
+            <div className="nav-rule my-4" />
+            <p className="kicker px-3 pb-2 text-deck-muted/60">Progress</p>
+            <div className="space-y-1">
+              <SidebarBtn index="11" icon={<span className="h-2 w-2 rounded-full bg-status-new" />} label="New Words" active={viewMode === 'new'} onClick={() => setViewMode('new')} />
+              <SidebarBtn index="12" icon={<span className="h-2 w-2 rounded-full bg-status-seen" />} label="Seen Words" active={viewMode === 'seen'} onClick={() => setViewMode('seen')} />
+              <SidebarBtn index="13" icon={<span className="h-2 w-2 rounded-full bg-status-known" />} label="Known Words" active={viewMode === 'known'} onClick={() => setViewMode('known')} />
+              <SidebarBtn index="14" icon={<BarChart2 size={17} />} label="JLPT Dashboard" active={viewMode === 'stats'} onClick={() => setViewMode('stats')} />
+            </div>
           </nav>
 
-          <div className="mt-12 space-y-3">
-            <label className="text-xs text-deck-muted uppercase tracking-wider font-semibold">Settings</label>
-            <button onClick={handleExport} className="flex items-center gap-2 text-sm text-deck-muted hover:text-deck-text transition-colors w-full">
-              <Download size={14} /> Export Backup
-            </button>
-            <label className="flex items-center gap-2 text-sm text-deck-muted hover:text-deck-text transition-colors w-full cursor-pointer">
-              <Upload size={14} /> Import Backup
-              <input type="file" className="hidden" accept=".json" onChange={handleImport} />
-            </label>
-            <button onClick={() => {
-              if (confirm('Clear all progress? This cannot be undone.')) {
-                setVocabStatuses({});
-                setDictCache({});
-                void apiRequest<void>('/api/vocab', { method: 'DELETE' }).catch(() => undefined);
-              }
-            }} className="flex items-center gap-2 text-sm text-red-500/70 hover:text-red-400 transition-colors w-full mt-4">
-              <Trash2 size={14} /> Reset Progress
-            </button>
+          <div className="border-t border-deck-border p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="kicker">Settings</p>
+              <span className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.16em] text-deck-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-deck-moss" />
+                Local
+              </span>
+            </div>
+            <div className="space-y-1">
+              <button onClick={handleExport} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-deck-muted transition-colors hover:bg-deck-raised hover:text-deck-text">
+                <Download size={13} /> Export backup
+              </button>
+              <label className="flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-xs text-deck-muted transition-colors hover:bg-deck-raised hover:text-deck-text">
+                <Upload size={13} /> Import backup
+                <input type="file" className="hidden" accept=".json" onChange={handleImport} />
+              </label>
+              <button
+                onClick={() => {
+                  if (confirm('Clear all progress? This cannot be undone.')) {
+                    setVocabStatuses({});
+                    setDictCache({});
+                    void apiRequest<void>('/api/vocab', { method: 'DELETE' }).catch(() => undefined);
+                  }
+                }}
+                className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-status-new/75 transition-colors hover:bg-status-new/10 hover:text-status-new"
+              >
+                <Trash2 size={13} /> Reset progress
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </aside>
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 flex flex-col h-full relative overflow-y-auto">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="relative z-20 flex h-16 shrink-0 items-center gap-3 border-b border-deck-border bg-deck-bg/75 px-4 backdrop-blur-xl md:px-6">
+          <button onClick={() => setIsSidebarOpen(true)} className="border border-deck-border p-2 text-deck-muted transition-colors hover:text-deck-text md:hidden" aria-label="Open navigation">
+            <Menu size={18} />
+          </button>
+          <div>
+            <p className="kicker flex items-center gap-2">
+              <span className="font-jp text-xs tracking-normal text-deck-accent">{currentMeta.jp}</span>
+              <span className="text-deck-muted/40">/</span>
+              Kotoba Everywhere
+            </p>
+            <p className="mt-0.5 font-display text-lg leading-tight">{currentMeta.label}</p>
+          </div>
+          <div className="ml-auto flex items-center gap-4">
+            <p className="hidden text-[10px] uppercase tracking-[0.18em] text-deck-muted sm:block">{todayLabel}</p>
+            <span className="hidden h-4 w-px bg-deck-border sm:block" />
+            <span className="flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-deck-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-deck-moss" />
+              Local-first
+            </span>
+          </div>
+        </header>
 
-        {viewMode === 'today' ? (
+        <main className="app-canvas flex-1 overflow-y-auto">
+          <div className="min-h-full pb-10">
+            {viewMode === 'today' ? (
           <TodayView
             key={`today-${roadmapVersion}`}
             onNavigate={navigateTo}
@@ -1069,10 +1334,14 @@ export default function App() {
         ) : viewMode === 'practice' ? (
           <PracticeView initialTestId={practiceTestId} />
         ) : (
-          <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
+          <div className="view-frame" data-mark="句">
             <header className="mb-8">
-              <h2 className="text-2xl font-semibold mb-1">Japanese Phrase Deck</h2>
-              <p className="text-deck-muted text-sm mb-6">Phrases I've actually encountered</p>
+              <p className="kicker mb-3 flex items-center gap-3">
+                <span className="h-px w-10 bg-deck-accent" />
+                Encountered language / archive
+              </p>
+              <h2 className="text-4xl leading-none md:text-5xl">Japanese Phrase Deck</h2>
+              <p className="text-deck-muted text-sm mt-3 mb-6">Phrases I've actually encountered</p>
 
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-deck-muted w-5 h-5" />
@@ -1102,7 +1371,9 @@ export default function App() {
               )}
             </div>
           </div>
-        )}
+            )}
+          </div>
+        </main>
       </div>
 
       {/* DICTIONARY POPUP / PANEL */}
@@ -1131,7 +1402,8 @@ export default function App() {
 
 // --- SUB-COMPONENTS ---
 
-function SidebarBtn({ icon, label, active, onClick }: {
+function SidebarBtn({ index, icon, label, active, onClick }: {
+  index: string;
   icon: React.ReactNode;
   label: string;
   active: boolean;
@@ -1140,11 +1412,17 @@ function SidebarBtn({ icon, label, active, onClick }: {
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-3 w-full px-3 py-2 rounded-md text-sm transition-colors
-        ${active ? 'bg-deck-border text-deck-text font-medium' : 'text-deck-muted hover:bg-deck-border/50 hover:text-deck-text'}`}
+      className={`group relative flex w-full items-center gap-3 px-3 py-2 text-left text-[13px] transition-colors ${
+        active ? 'bg-deck-text/[0.06] text-deck-text' : 'text-deck-muted hover:bg-deck-raised/70 hover:text-deck-text'
+      }`}
     >
-      {icon}
-      {label}
+      <span className={`absolute inset-y-1 left-0 w-px ${active ? 'bg-deck-accent' : 'bg-transparent'}`} />
+      <span className={`w-5 shrink-0 text-center font-mono text-[9px] tracking-tight ${active ? 'text-deck-accent' : 'text-deck-muted/45'}`}>
+        {index}
+      </span>
+      <span className={`shrink-0 ${active ? 'text-deck-accent' : 'text-deck-muted/80 group-hover:text-deck-text'}`}>{icon}</span>
+      <span className={`min-w-0 flex-1 truncate ${active ? 'font-medium' : ''}`}>{label}</span>
+      {active && <span className="h-1 w-1 shrink-0 rounded-full bg-deck-accent" />}
     </button>
   );
 }
@@ -1355,10 +1633,14 @@ function DictionaryView() {
   }, [trimmed]);
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="辞">
       <header className="mb-8">
-        <h2 className="text-2xl font-semibold mb-1">Dictionary</h2>
-        <p className="text-deck-muted text-sm mb-6">Offline search across kanji, kana, romaji, and English.</p>
+        <p className="kicker mb-3 flex items-center gap-3">
+          <span className="h-px w-10 bg-deck-accent" />
+          Offline lexicon / JMdict
+        </p>
+        <h2 className="text-4xl leading-none md:text-5xl">Dictionary</h2>
+        <p className="text-deck-muted text-sm mt-3 mb-6">Offline search across kanji, kana, romaji, and English.</p>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-deck-muted w-5 h-5" />
           <input
@@ -1373,11 +1655,31 @@ function DictionaryView() {
       </header>
 
       {!trimmed ? (
-        <div className="py-16 text-center text-deck-muted">
-          Search the local JMdict database. Try{' '}
-          <span className="text-deck-text">猫</span>, <span className="text-deck-text">taberu</span>, or{' '}
-          <span className="text-deck-text">food</span>.
-        </div>
+        <section className="paper-panel relative overflow-hidden">
+          <div className="relative grid gap-8 p-6 md:grid-cols-[1fr_auto] md:items-end md:p-10">
+            <div>
+              <p className="kicker">Search the lexicon</p>
+              <p className="mt-4 max-w-lg font-display text-3xl leading-tight md:text-4xl">
+                Look up a word, a reading, or a fragment of meaning.
+              </p>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-deck-muted">
+                The local JMdict corpus keeps every lookup offline. Choose a starting point or type above.
+              </p>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-2 md:w-[18rem]">
+              {['猫', '食べる', '日本', '学生'].map((item) => (
+                <button
+                  key={item}
+                  onClick={() => setQuery(item)}
+                  className="border border-deck-border bg-deck-bg/40 px-4 py-3 text-left transition-colors hover:border-deck-accent/60 hover:bg-deck-accent/5"
+                >
+                  <span className="font-jp text-2xl">{item}</span>
+                  <span className="mt-1 block text-[9px] uppercase tracking-[0.16em] text-deck-muted">example</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
       ) : loading ? (
         <div className="py-12 text-center text-deck-muted animate-pulse">Searching...</div>
       ) : error ? (
@@ -1578,10 +1880,14 @@ function KanjiView() {
   const valid = Array.from(input.trim()).length === 1;
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="漢">
       <header className="mb-8">
-        <h2 className="text-2xl font-semibold mb-1">Kanji</h2>
-        <p className="text-deck-muted text-sm mb-6">
+        <p className="kicker mb-3 flex items-center gap-3">
+          <span className="h-px w-10 bg-deck-accent" />
+          Character study / KanjiVG
+        </p>
+        <h2 className="text-4xl leading-none md:text-5xl">Kanji</h2>
+        <p className="text-deck-muted text-sm mt-3 mb-6">
           Readings, radicals, components, stroke order, and linked vocabulary.
         </p>
         <form
@@ -1936,7 +2242,19 @@ function StudyMode({ phrases, statuses, setSelectedWord }: {
     return () => window.removeEventListener('keydown', handleKey);
   }, [phrases.length]);
 
-  if (phrases.length === 0) return <div className="p-10 text-center">No phrases to study.</div>;
+  if (phrases.length === 0) {
+    return (
+      <div className="view-frame flex min-h-full items-center justify-center py-10" data-mark="習">
+        <div className="paper-panel w-full max-w-3xl px-6 py-16 text-center">
+          <p className="kicker">Recall drill / phrase deck</p>
+          <h2 className="mt-4 text-4xl leading-none">No phrases to study.</h2>
+          <p className="mx-auto mt-4 max-w-sm text-sm leading-6 text-deck-muted">
+            Adjust the deck filters or add phrases to begin a recall session.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const phrase = phrases[idx];
   const tokens = tokenize(phrase.jp);
@@ -1945,13 +2263,14 @@ function StudyMode({ phrases, statuses, setSelectedWord }: {
   const prev = () => { setIdx((i) => (i - 1 + phrases.length) % phrases.length); setRevealed(false); };
 
   return (
-    <div className="flex-1 flex items-center justify-center p-6">
-      <div className="w-full max-w-2xl bg-deck-surface border border-deck-border rounded-2xl p-10 flex flex-col items-center text-center shadow-lg relative min-h-[400px]">
-        <div className="absolute top-4 left-4 text-xs text-deck-muted">
+    <div className="view-frame flex min-h-full items-center justify-center py-10" data-mark="習">
+      <div className="paper-panel w-full max-w-3xl p-6 md:p-12 flex flex-col items-center text-center relative min-h-[400px]">
+        <div className="absolute top-5 right-5 text-xs tabular-nums text-deck-muted">
           {idx + 1} / {phrases.length}
         </div>
 
         <div className="flex-1 flex flex-col justify-center items-center w-full">
+          <p className="kicker mb-6">Recall drill / phrase deck</p>
           <p className="text-3xl md:text-4xl font-jp mb-10 leading-relaxed">
             {tokens.map((token, i) => (
               <InteractiveWord key={i} token={token} status={statuses[token.segment]} onClick={() => setSelectedWord(token.segment)} />
@@ -2062,11 +2381,15 @@ function StatsView({ phrases, statuses }: { phrases: Phrase[]; statuses: Record<
   const activityMax = Math.max(1, ...activity.map((day) => day.reviews + day.practice_attempts));
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="析">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-2xl font-semibold mb-1">JLPT Dashboard</h2>
-          <p className="text-deck-muted text-sm">N5–N1 progress, streaks, accuracy, and weak spots.</p>
+          <p className="kicker mb-3 flex items-center gap-3">
+            <span className="h-px w-10 bg-deck-accent" />
+            Signal / progress
+          </p>
+          <h2 className="text-4xl leading-none md:text-5xl">JLPT Dashboard</h2>
+          <p className="text-deck-muted text-sm mt-3">N5-N1 progress, streaks, accuracy, and weak spots.</p>
         </div>
         <button
           onClick={() => void loadStats()}
@@ -2241,9 +2564,9 @@ function StatsView({ phrases, statuses }: { phrases: Phrase[]; statuses: Record<
 
 function StatCard({ title, value, color = "text-deck-text" }: { title: string; value: string | number; color?: string }) {
   return (
-    <div className="bg-deck-surface border border-deck-border rounded-xl p-5 flex flex-col justify-center">
-      <span className="text-xs text-deck-muted uppercase tracking-wider mb-2 font-semibold">{title}</span>
-      <span className={`text-3xl font-bold ${color}`}>{value}</span>
+    <div className="stat-cell flex flex-col justify-center border border-deck-border">
+      <span className="kicker mb-3">{title}</span>
+      <span className={`font-display text-4xl leading-none ${color}`}>{value}</span>
     </div>
   );
 }
@@ -2466,11 +2789,15 @@ function VaultView() {
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="蔵">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold mb-1">Vocabulary Vault</h2>
-          <p className="text-deck-muted text-sm">
+          <p className="kicker mb-3 flex items-center gap-3">
+            <span className="h-px w-10 bg-deck-accent" />
+            Personal archive / words
+          </p>
+          <h2 className="text-4xl leading-none md:text-5xl">Vocabulary Vault</h2>
+          <p className="text-deck-muted text-sm mt-3">
             Your saved words, notes, favourites, collections, and tags.
           </p>
         </div>
@@ -2571,11 +2898,35 @@ function VaultView() {
           {loading ? (
             <div className="py-12 text-center text-deck-muted animate-pulse">Loading vault...</div>
           ) : filtered.length === 0 ? (
-            <div className="py-12 text-center text-deck-muted">
-              {items.length === 0
-                ? 'No saved words yet. Add one above or import your browser progress.'
-                : 'No words match these filters.'}
-            </div>
+            items.length === 0 ? (
+              <div className="paper-panel px-6 py-12 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center border border-deck-accent/40 bg-deck-accent/10">
+                  <span className="font-jp text-2xl text-deck-accent">蔵</span>
+                </div>
+                <p className="kicker mt-5">The archive is empty</p>
+                <h3 className="mt-3 font-display text-3xl leading-tight">Begin with one word.</h3>
+                <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-deck-muted">
+                  Saved words become notes, favourites, collections, and recall cards. They stay on this machine.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-2">
+                  {['猫', '食べる', '日本', '学生'].map((word) => (
+                    <button
+                      key={word}
+                      type="button"
+                      onClick={() => setNewSurface(word)}
+                      className="border border-deck-border px-3 py-1.5 font-jp text-sm text-deck-muted transition-colors hover:border-deck-accent/60 hover:text-deck-text"
+                    >
+                      {word}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-3 text-[11px] text-deck-muted/70">Choose a word, then press Add above.</p>
+              </div>
+            ) : (
+              <div className="paper-panel px-6 py-10 text-center text-sm text-deck-muted">
+                No words match these filters.
+              </div>
+            )
           ) : (
             <div className="space-y-2">
               {filtered.map((item) => (
@@ -2868,10 +3219,14 @@ function SentenceLabView({ onWordClick }: { onWordClick: (word: string) => void 
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="文">
       <header className="mb-6">
-        <h2 className="text-2xl font-semibold mb-1">Sentence Laboratory</h2>
-        <p className="text-deck-muted text-sm">
+        <p className="kicker mb-3 flex items-center gap-3">
+          <span className="h-px w-10 bg-deck-accent" />
+          Corpus / Tatoeba
+        </p>
+        <h2 className="text-4xl leading-none md:text-5xl">Sentence Laboratory</h2>
+        <p className="text-deck-muted text-sm mt-3">
           Tatoeba sentences with token-level readings and dictionary links.
         </p>
       </header>
@@ -3187,11 +3542,15 @@ function PracticeView({ initialTestId = null }: { initialTestId?: number | null 
   };
 
   return (
-    <div className="p-6 md:p-10 max-w-6xl mx-auto w-full">
+    <div className="view-frame" data-mark="試">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold mb-1">JLPT N5 Practice</h2>
-          <p className="text-deck-muted text-sm">
+          <p className="kicker mb-3 flex items-center gap-3">
+            <span className="h-px w-10 bg-deck-accent" />
+            Assessment / JLPT N5
+          </p>
+          <h2 className="text-4xl leading-none md:text-5xl">JLPT N5 Practice</h2>
+          <p className="text-deck-muted text-sm mt-3">
             Imported from JTest4You. Take a test, then reveal the answers.
           </p>
         </div>
@@ -3579,11 +3938,15 @@ function FlashcardsView() {
     : '';
 
   return (
-    <div className="p-6 md:p-10 max-w-5xl mx-auto w-full">
+    <div className="view-frame" data-mark="札">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold mb-1">Flashcards</h2>
-          <p className="text-deck-muted text-sm">
+          <p className="kicker mb-3 flex items-center gap-3">
+            <span className="h-px w-10 bg-deck-accent" />
+            Recall drill / SM-2
+          </p>
+          <h2 className="text-4xl leading-none md:text-5xl">Flashcards</h2>
+          <p className="text-deck-muted text-sm mt-3">
             SM-2 spaced repetition. Reveal the answer, then rate your recall.
           </p>
         </div>
