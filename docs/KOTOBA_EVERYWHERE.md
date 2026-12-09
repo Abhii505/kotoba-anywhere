@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | Phases 1A–9B implemented, committed, and pushed. Phase 8 External Enrichment is committed and pushed as `05a433f`; Phase 9A/9B Guided Roadmap is committed and pushed as `394933d`. Phase 9C content expansion is not started. See `SESSION_STATE.md` for the live halt point. |
-| **Date** | 2026-11-28 (audit); updated 2026-12-07 |
+| **Status** | Phases 1A–9B implemented, committed, and pushed. Phase 8 External Enrichment is committed and pushed as `05a433f`; Phase 9A/9B Guided Roadmap is committed and pushed as `394933d`; the editorial ink & vermilion UI overhaul is committed as `0339a0f`. Phase 9C content expansion is not started. See `SESSION_STATE.md` for the live halt point. |
+| **Date** | 2026-11-28 (audit); updated 2026-12-08 |
 | **Audited project** | `E:\trying apis\KOTOBA DECK\kotoba-deck` |
 | **Duplicate copy** | `E:\Bots\KOTOBA DECK\kotoba-deck` (byte-identical at audit time, MD5 diff = 0) |
-| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed; Phase 9A/9B code at `394933d`, docs synced at `bb7c6ca` |
+| **Git** | Phase 7 code at `ea23ad3`; docs synced at `9fda662`; Phase 8 code at `05a433f`, docs pushed; Phase 9A/9B code at `394933d`, docs synced at `bb7c6ca`; UI overhaul at `0339a0f` |
 | **Author** | opencode session (deepseek-v4.1-flash-free) |
 
 > **How to resume:** read `docs/SESSION_STATE.md` first (halt point + next action), then this file.
@@ -299,14 +299,14 @@ GET https://api.tatoeba.org/v1/sentences?q=食べる&lang=jpn&sort=relevance
 
 ## 10. UI/UX evolution
 
-Keep the existing dark identity: `#111` background, `#1a1a1a` surfaces, `#2C2C2C` borders, red/amber/green status colours, Noto Sans JP stack.
+The implemented identity is an **ink & vermilion editorial** dark theme: sumi background `#0B0B0A`, raised surfaces `#141412`/`#1B1A17`, parchment text `#F2EBDD`, hairline borders `#2B2822`, vermilion accent `#E65A3F`, moss `#89A57A`, and brass `#D4A64C`. Display headings use a Japanese serif stack; labels use a sans stack. Global `src/index.css` adds a grid/grain atmosphere, custom scrollbar/selection/focus, square panels, `kicker`/`stamp`/`paper-panel`/`stat-cell` utilities, serif h2 at weight 400, and per-view Japanese watermarks via `view-frame[data-mark]`.
 
-Navigation: Home · Dictionary · Kanji · Sentences · Vault · Review · JLPT · Settings.
+Navigation: Today · Roadmap · All Phrases · Dictionary · Kanji · Sentences · Vault · Flashcards · N5 Tests · Stats · Study.
 
 | Reuse | Change |
 |---|---|
 | `SidebarBtn`, `Flashcard`, `InteractiveWord`, `StatusBtn`, `StatCard` | Split `App.tsx` into `components/` + `pages/`; add router |
-| `deck.*`/`status.*` tokens, `font-jp` | Add spacing/typography scale; no new palette |
+| `deck.*` tokens, display/label fonts | Extend the editorial scale; keep the ink/vermilion palette |
 | Token click → popup | Popup becomes route-aware drawer backed by local search |
 | Study reveal | Becomes Review with 4 rating buttons and keyboard shortcuts |
 
